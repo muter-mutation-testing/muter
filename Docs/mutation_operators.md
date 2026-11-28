@@ -73,7 +73,7 @@ The purpose of this operator is to highlight how your tests respond to the absen
 When Muter has an [index store](../README.md#type-information), it matches a call by the function that the call calls, not by the text of the line:
 
 * `printer.send(job)` and `document.exitFullScreen()` are removed. Without the index, their text contains `print` and `exit`, so they stay.
-* `print`, `exit`, `fatalError`, `preconditionFailure` and `abort` stay when they come from the system, or when they are free functions of the project. A method with such a name, such as `document.print()`, is removed.
+* A call to a free function named `print`, `exit`, `fatalError`, `preconditionFailure` or `abort` stays. A method with such a name, such as `document.print()`, is removed.
 * A call to a function that returns `Never` stays. Without it, a `guard` body falls through, which does not compile.
 * A call on a `DispatchSemaphore`, `NSLock`, `NSRecursiveLock`, `NSCondition`, `NSConditionLock` or `NSLocking` value stays, wherever the value comes from. Without the index, Muter finds only the properties that the same file creates, and it still does with the index.
 * A name in `excludeCalls` matches the name of the called function, so `log` does not match `catalog()`. A name with a `.`, such as `Logger.log`, matches the text of the call.

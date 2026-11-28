@@ -230,10 +230,10 @@ enum RemoveSideEffectsOperator {
                 return true
             }
 
-            // `print` and the others from the system, or a free function of the project that
-            // replaces one. A method with such a name, such as `document.print()`, is mutated.
-            if Self.systemUntestedFunctionNames.contains(String(name)),
-               call.symbol.kind == .function || symbolIndex?.defines(call.symbol) == false {
+            // `print` and the others are free functions, from the system or from a project that
+            // replaces one. A method with such a name, such as `document.print()`, is mutated,
+            // wherever its type is defined.
+            if call.symbol.kind == .function, Self.systemUntestedFunctionNames.contains(String(name)) {
                 return true
             }
 
