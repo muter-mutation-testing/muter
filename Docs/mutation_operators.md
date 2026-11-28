@@ -75,8 +75,9 @@ When Muter has an [index store](../README.md#type-information), it matches a cal
 * `printer.send(job)` and `document.exitFullScreen()` are removed. Without the index, their text contains `print` and `exit`, so they stay.
 * `print`, `exit`, `fatalError`, `preconditionFailure` and `abort` stay when they come from the system, or when they are free functions of the project. A method with such a name, such as `document.print()`, is removed.
 * A call to a function that returns `Never` stays. Without it, a `guard` body falls through, which does not compile.
-* A call on a `DispatchSemaphore`, `NSLock`, `NSRecursiveLock`, `NSCondition` or `NSConditionLock` stays, wherever the value comes from. Without the index, Muter finds only the properties that the same file creates.
+* A call on a `DispatchSemaphore`, `NSLock`, `NSRecursiveLock`, `NSCondition`, `NSConditionLock` or `NSLocking` value stays, wherever the value comes from. Without the index, Muter finds only the properties that the same file creates, and it still does with the index.
 * A name in `excludeCalls` matches the name of the called function, so `log` does not match `catalog()`. A name with a `.`, such as `Logger.log`, matches the text of the call.
+* These rules apply to each call in the line. `consume(log())` stays when `log` is in `excludeCalls`.
 
 When the index has no symbol for a call, the text rules apply.
 

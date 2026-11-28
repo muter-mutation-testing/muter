@@ -31,6 +31,7 @@ final class RemoveSideEffectsIndexTests: XCTestCase {
     final class Worker {
         let semaphore = DispatchSemaphore(value: 0)
         let lock = Locks.make()
+        let anyLock: NSLocking = NSRecursiveLock()
         let printer = Printer()
 
         func run(_ document: Document) {
@@ -42,6 +43,8 @@ final class RemoveSideEffectsIndexTests: XCTestCase {
             print("done") // keep: Swift.print
             track("run") // keep: in excludeCalls
             catalog() // mutate: the text has log, which excludeCalls names
+            anyLock.lock() // keep: a lock behind a protocol
+            consume(log()) // keep: log, in excludeCalls, is inside
         }
 
         func check(_ value: Int) {
@@ -54,6 +57,8 @@ final class RemoveSideEffectsIndexTests: XCTestCase {
         func reload() {}
         func track(_ event: String) {}
         func catalog() {}
+        func log() -> String { "" }
+        func consume(_ value: String) {}
     }
     """
 

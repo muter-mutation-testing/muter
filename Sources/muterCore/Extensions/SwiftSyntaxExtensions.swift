@@ -1,6 +1,19 @@
 import SwiftSyntax
 
 extension SyntaxProtocol {
+    /// The node and the nodes inside it that have the type `T`.
+    func descendants<T: SyntaxProtocol>(_ type: T.Type) -> [T] {
+        var found: [T] = []
+        var pending: [Syntax] = [Syntax(self)]
+        while let node = pending.popLast() {
+            if let match = node.as(T.self) {
+                found.append(match)
+            }
+            pending.append(contentsOf: node.children(viewMode: .sourceAccurate))
+        }
+        return found
+    }
+
     var escapedDescription: String {
         description.replacingOccurrences(
             of: "\n",

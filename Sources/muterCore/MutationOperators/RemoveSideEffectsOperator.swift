@@ -11,11 +11,13 @@ enum RemoveSideEffectsOperator {
             "NSConditionLock",
         ]
 
-        /// The index store names the type of a lock that a method is called on. `NSLock` is among
-        /// them: without the index, Muter cannot tell an `NSLock` property from others.
+        /// The index store names the type of a lock that a method is called on. `NSLock` and
+        /// `NSLocking` are among them: without the index, Muter cannot tell such a property from
+        /// others.
         private let indexedConcurrencyTypes: Set = [
             "DispatchSemaphore",
             "NSLock",
+            "NSLocking",
             "NSRecursiveLock",
             "NSCondition",
             "NSConditionLock",
@@ -184,8 +186,10 @@ enum RemoveSideEffectsOperator {
         }
 
         private func concurrencyStatements(_ node: Syntax) -> Bool {
-            if let call = indexedCall(node) {
-                return call.receiverTypes.contains { indexedConcurrencyTypes.contains($0) }
+            // The index adds the locks that the file does not create. A lock that the file creates
+            // still counts when the index names another type, such as a protocol.
+            if let call = indexedCall(node), call.receiverTypes.contains(where: indexedConcurrencyTypes.contains) {
+                return true
             }
 
             guard let functionCallSyntax = node.as(FunctionCallExprSyntax.self),
@@ -198,12 +202,20 @@ enum RemoveSideEffectsOperator {
             return concurrencyPropertiesInFile.contains(variableName)
         }
 
+        /// Whether the call, or a call inside it, such as `log()` in `consume(log())`, is one that
+        /// Muter does not remove.
         private func untestedFunctionCallStatements(_ node: Syntax) -> Bool {
-            if let call = indexedCall(node) {
-                return isUntested(call, node: node)
+            guard symbolIndex != nil else {
+                return untestedFunctionNames.contains { name in node.description.contains(name) }
             }
 
-            return untestedFunctionNames.contains { name in node.description.contains(name) }
+            let calls = node.descendants(FunctionCallExprSyntax.self).map(Syntax.init)
+            return calls.contains { call in
+                if let indexed = indexedCall(call) {
+                    return isUntested(indexed, node: call)
+                }
+                return untestedFunctionNames.contains { name in call.description.contains(name) }
+            }
         }
 
         /// With the index, a call is matched by the function it calls, not by its text. The text
