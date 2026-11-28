@@ -33,11 +33,13 @@ enum ComparisonOperator {
             return isFromTheSystem(signature) ? true : nil
         }
 
-        // `static Fixture.Point.< infix(Fixture.Point, Fixture.Point) -> Swift.Bool` and the
-        // signature of the project's `>=` differ only in the operator.
-        let counterpart = signature.replacingOccurrences(of: ".\(`operator`) infix", with: ".\(replacement) infix")
+        // The project's `>=` takes the same operands and gives the same result, as a member of
+        // the type or as a free function: `(Fixture.Point, Fixture.Point) -> Swift.Bool`.
+        guard let operands = operandsAndResult(of: signature) else {
+            return nil
+        }
         let definesReplacement = index.definedSymbols(named: "\(replacement)(_:_:)").contains {
-            index.signature(of: $0) == counterpart
+            index.signature(of: $0).flatMap(operandsAndResult(of:)) == operands
         }
         if definesReplacement {
             return true
@@ -47,12 +49,38 @@ enum ComparisonOperator {
             return nil
         }
 
+        // A protocol gives the other operators only for two operands of the type: `Comparable`
+        // gives no `<=` for `Point < Int`.
         let protocols = ordering.contains(replacement) ? [comparable] : [equatable, hashable, comparable]
-        if protocols.contains(where: { index.conforms(typeUSR: type.usr, toProtocolUSR: $0) }) {
+        if hasTwoOperandsOf(type, signature: signature),
+           protocols.contains(where: { index.conforms(typeUSR: type.usr, toProtocolUSR: $0) }) {
             return true
         }
 
         return index.defines(usr: type.usr) ? false : nil
+    }
+
+    /// The part of the signature after the name: `(Fixture.Point, Fixture.Point) -> Swift.Bool`,
+    /// with a generic clause first, if there is one.
+    private static func operandsAndResult(of signature: String) -> Substring? {
+        signature.range(of: " infix").map { signature[$0.upperBound...] }
+    }
+
+    /// Whether the two operands, such as `(Fixture.Point, Fixture.Point)`, both have the type
+    /// `type`. A generic operator gives `false`.
+    private static func hasTwoOperandsOf(_ type: IndexSymbol, signature: String) -> Bool {
+        guard let tail = operandsAndResult(of: signature), tail.hasPrefix("("),
+              let close = tail.firstIndex(of: ")")
+        else {
+            return false
+        }
+
+        let operands = tail[tail.index(after: tail.startIndex) ..< close]
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        return operands.count == 2
+            && operands[0] == operands[1]
+            && operands[0].split(separator: ".").last.map(String.init) == type.name
     }
 
     /// The type of the first operand of a free operator function, such as `Same` for

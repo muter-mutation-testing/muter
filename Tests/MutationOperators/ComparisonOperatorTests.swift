@@ -63,6 +63,32 @@ final class ComparisonOperatorTests: XCTestCase {
         }
     }
 
+    /// `Comparable`, and a `<` with an `Int`, which has no `<=` or `>=`.
+    struct Score: Comparable {
+        let x: Int
+
+        static func < (lhs: Score, rhs: Score) -> Bool {
+            lhs.x < rhs.x // ror cbr: Int
+        }
+
+        static func < (lhs: Score, rhs: Int) -> Bool {
+            lhs.x < rhs // ror cbr: Int
+        }
+    }
+
+    /// `<` as a member, and `<=` as a free function.
+    struct Mixed {
+        let x: Int
+
+        static func < (lhs: Mixed, rhs: Mixed) -> Bool {
+            lhs.x < rhs.x // ror cbr: Int
+        }
+    }
+
+    func <= (lhs: Mixed, rhs: Mixed) -> Bool {
+        lhs.x <= rhs.x // ror cbr: Int
+    }
+
     enum Level: Comparable {
         case low, high
     }
@@ -74,7 +100,7 @@ final class ComparisonOperatorTests: XCTestCase {
     func comparisons(
         _ a: Int, _ b: Double, _ c: String, _ d: Date,
         _ p: Point, _ q: Point, _ l: Loose, _ m: Loose, _ s: Same, _ t: Same,
-        _ r: Ranged, _ v: Level, _ w: Level, _ x: Box, _ y: Box
+        _ r: Ranged, _ v: Level, _ w: Level, _ x: Box, _ y: Box, _ e: Score, _ g: Mixed
     ) -> [Bool] {
         var results: [Bool] = []
         results.append(a < 3) // ror cbr: Int
@@ -90,6 +116,9 @@ final class ComparisonOperatorTests: XCTestCase {
         results.append(r < r) // ror cbr: Ranged defines >= and <=
         results.append(v < w) // ror cbr: an enum that is Comparable
         results.append(x != y) // ror: Equatable
+        results.append(e < e) // ror cbr: Score is Comparable
+        results.append(e < a) // none: Score has no >= or <= with an Int
+        results.append(g < g) // cbr: Mixed has a free <=, but no >=
         return results
     }
     """
