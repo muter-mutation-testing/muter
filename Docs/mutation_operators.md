@@ -8,12 +8,14 @@ Original Operator | Negated Operator
 ------------------|-----------------
 `==`|`!=`
 `!=`|`==`
-`>=`|`<=`
-`<=`|`>=`
-`>`|`<`
-`<`|`>`
+`>=`|`<`
+`<=`|`>`
+`>`|`<=`
+`<`|`>=`
 
 The purpose of this operator is to highlight how your tests respond to changes in branching logic. A well-engineered test suite will be able to fail clearly in response to code taking a different branch than it expected.
+
+With the [index store](../README.md#type-information), a comparison of one of your types changes only to an operator that the type has. A type can define `<` without conforming to `Comparable`, and then it has no `>=`: such a mutant does not compile, and all mutants build together. The operator still changes the comparison when the type conforms to `Comparable` (or `Equatable`, for `==` and `!=`), or when the type defines the new operator itself. Without an index, or when the index cannot tell, for example for an operator of a package, every comparison changes.
 
 ### Mutating an equality check
 ```swift
@@ -127,6 +129,42 @@ The Swap Ternary operator will swap ternary operators in your code based on this
 | `<condition> ? <expression1> : <expression2>` | `<condition> ? <expression2> : <expression1>` |
 
 The purpose of this operator is to highlight how your tests respond to changes in logic. A well-engineered test suite will be able to fail clearly in response to different logical constraints.
+
+## Conditional Boundary Replacement
+
+The Conditional Boundary Replacement operator will move the boundary of comparisons in your code based on this table:
+
+| Original Operator | Changed Operator |
+| ----------------- | ---------------- |
+| `<`               | `<=`             |
+| `<=`              | `<`              |
+| `>`               | `>=`             |
+| `>=`              | `>`              |
+
+The purpose of this operator is to find off-by-one mistakes in conditions. Tests that never check the case where both values are equal do not notice the change. The negate conditionals operator changes `>` to `<=`, so it does not find these gaps.
+
+This operator uses the [type information](../README.md#type-information) of the index store, so that every mutant compiles. It changes a comparison only when the type also has the new operator:
+
+- a type of the system, such as `Int`, `Double`, `String` or `Date`, a tuple, or a generic `T: Comparable`
+- a type of your project that conforms to `Comparable`, or that defines the new operator
+
+It does not change the comparisons of a package, whose types the index does not show. Without an index, for example with `--skip-coverage`, this operator changes nothing.
+
+### Mutating a boundary
+
+```swift
+if count > 10 {
+    // something happens here
+}
+```
+
+becomes
+
+```swift
+if count >= 10 {
+    // something happens here
+}
+```
 
 ## Arithmetic Operator Replacement
 

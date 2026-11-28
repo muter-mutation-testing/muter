@@ -17,6 +17,7 @@ enum MutationOperator {
         case swapBooleanLiteral = "SwapBooleanLiteral"
         case swapRangeOperator = "SwapRangeOperator"
         case aor = "ArithmeticOperatorReplacement"
+        case cbr = "ConditionalBoundaryReplacement"
 
         var visitor: VisitorInitializer {
             switch self {
@@ -34,6 +35,8 @@ enum MutationOperator {
                 return SwapRangeOperator.Visitor.init
             case .aor:
                 return ArithmeticOperatorReplacement.Visitor.init
+            case .cbr:
+                return ConditionalBoundaryReplacement.Visitor.init
             }
         }
 

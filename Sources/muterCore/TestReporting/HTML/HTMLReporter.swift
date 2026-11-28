@@ -340,6 +340,7 @@ private extension MutationOperator.Id {
         case .swapBooleanLiteral: "Swap Boolean Literal"
         case .swapRangeOperator: "Swap Range Operator"
         case .aor: "Arithmetic Operator Replacement"
+        case .cbr: "Conditional Boundary Replacement"
         }
     }
 }

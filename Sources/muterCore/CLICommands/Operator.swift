@@ -257,6 +257,48 @@ private extension MutationOperator.Id {
             )
 
             """
+        case .cbr:
+            return """
+
+            \("Conditional Boundary Replacement".bold)
+
+            The \("conditional boundary replacement".italic) operator will move the boundary of comparisons in your code based on this table:
+
+            +-------------------+------------------+
+            | Original Operator | Changed Operator |
+            +-------------------+------------------+
+            |\("         <         ".onCodeEscape)|\("        <=        ".onCodeEscape)|
+            |\("         <=        ".onCodeEscape)|\("        <         ".onCodeEscape)|
+            |\("         >         ".onCodeEscape)|\("        >=        ".onCodeEscape)|
+            |\("         >=        ".onCodeEscape)|\("        >         ".onCodeEscape)|
+            +-------------------+------------------+
+
+            The purpose of this operator is to find off-by-one gaps in conditions.
+            Tests that never check the case where both values are equal will not notice the change.
+            It uses the type information of the index store, so it changes a comparison only when its type also has the new operator.
+            It leaves alone the operators of packages, and code that Muter has no index for.
+
+            \("Mutating a boundary".bold)
+
+            \(
+                """
+                \("if".asKeyword) count > \("10".asTypeDeclaration) {
+                    \("// something happens here".asComment)
+                }
+                """.onCodeBlock
+            )
+
+            becomes
+
+            \(
+                """
+                \("if".asKeyword) count >= \("10".asTypeDeclaration) {
+                    \("// something happens here".asComment)
+                }
+                """.onCodeBlock
+            )
+
+            """
         case .swapRangeOperator:
             return """
 

@@ -16,6 +16,10 @@ struct SymbolIndex: Equatable {
     private let protocolsByType: [String: Set<String>]
     /// The USRs that the indexed code defines. A system symbol, such as `Int.max`, is not among them.
     private let definedUSRs: Set<String>
+    /// The definitions that the compiler wrote for code in the source, by USR.
+    private let definitionsByUSR: [String: IndexOccurrence]
+    /// The symbols that the indexed code defines, by name, such as `>=(_:_:)`.
+    private let definedSymbolsByName: [String: Set<IndexSymbol>]
     /// The signatures with types of some symbols, by USR, such as
     /// `static Swift.Int.+ infix(Swift.Int, Swift.Int) -> Swift.Int`.
     private let signaturesByUSR: [String: String]
@@ -26,7 +30,13 @@ struct SymbolIndex: Equatable {
     init(occurrences: [IndexOccurrence], signatures: [String: String] = [:]) {
         count = occurrences.count
         signaturesByUSR = signatures
-        definedUSRs = Set(occurrences.filter { $0.roles.contains(.definition) }.map(\.symbol.usr))
+        let definitions = occurrences.filter { $0.roles.contains(.definition) }
+        definedUSRs = Set(definitions.map(\.symbol.usr))
+        definitionsByUSR = Dictionary(
+            definitions.filter { !$0.roles.contains(.implicit) }.map { ($0.symbol.usr, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        definedSymbolsByName = Dictionary(grouping: definitions.map(\.symbol), by: \.name).mapValues(Set.init)
         // Few files, many occurrences: each path resolves once.
         var normalizedPaths: [String: String] = [:]
         occurrencesByPosition = Dictionary(grouping: occurrences) { occurrence in
@@ -86,6 +96,24 @@ struct SymbolIndex: Equatable {
     /// Whether the indexed code defines the symbol, as opposed to a module that it imports.
     func defines(_ symbol: IndexSymbol) -> Bool {
         definedUSRs.contains(symbol.usr)
+    }
+
+    /// The symbols with this name that the indexed code defines, such as `>=(_:_:)`.
+    func definedSymbols(named name: String) -> Set<IndexSymbol> {
+        definedSymbolsByName[name] ?? []
+    }
+
+    /// The type that the symbol is a member of, such as `Point` for `Point.<`, when the indexed
+    /// code defines the symbol. A free function has none.
+    func parentType(of symbol: IndexSymbol) -> IndexSymbol? {
+        definitionsByUSR[symbol.usr]?.relations
+            .first { $0.roles.contains(.childOf) && $0.symbol.kind.isType }?
+            .symbol
+    }
+
+    /// Whether the indexed code defines a symbol with this USR.
+    func defines(usr: String) -> Bool {
+        definedUSRs.contains(usr)
     }
 
     /// The signature with types of the symbol, when Muter demangled it while it loaded the index.
