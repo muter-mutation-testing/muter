@@ -124,7 +124,7 @@ enum ComparisonOperator {
 
     /// Where code can use a declaration: the narrowest access level of the declaration and of the
     /// types and extensions around it.
-    private enum Reach: Int, Comparable {
+    enum Reach: Int, Comparable {
         /// A `private` member. Only its type can use it, and Muter does not check that.
         case nowhere
         case file
@@ -156,7 +156,7 @@ enum ComparisonOperator {
         }
     }
 
-    private static func reach(of definition: IndexOccurrence) -> Reach? {
+    static func reach(of definition: IndexOccurrence) -> Reach? {
         guard let source = try? String(contentsOfFile: definition.filePath, encoding: .utf8) else {
             return nil
         }
@@ -175,15 +175,27 @@ enum ComparisonOperator {
         var node = name.parent
         while let current = node {
             if current.is(DeclSyntax.self), let declaration = current.asProtocol(WithModifiersSyntax.self) {
-                // An extension without a modifier does not limit its members. A type or a function
-                // without one is internal.
-                let ownReach = Self.reach(of: declaration.modifiers, isMember: current.isInsideADeclGroup)
-                    ?? (current.is(ExtensionDeclSyntax.self) ? .everywhere : .module)
+                let ownReach = Self.reach(of: declaration.modifiers, isMember: current.enclosingDeclGroup != nil)
+                    ?? defaultReach(of: current)
                 reach = min(reach ?? .everywhere, ownReach)
             }
             node = current.parent
         }
         return reach
+    }
+
+    /// The reach of a declaration without an access modifier. An extension does not limit its
+    /// members. A member of an extension with a modifier, such as `public extension`, gets the
+    /// extension's access. Any other declaration is internal.
+    private static func defaultReach(of declaration: Syntax) -> Reach {
+        if declaration.is(ExtensionDeclSyntax.self) {
+            return .everywhere
+        }
+        if let group = declaration.enclosingDeclGroup?.as(ExtensionDeclSyntax.self),
+           let extensionReach = reach(of: group.modifiers, isMember: false) {
+            return extensionReach
+        }
+        return .module
     }
 
     private static func reach(of modifiers: DeclModifierListSyntax, isMember: Bool) -> Reach? {
@@ -206,15 +218,15 @@ enum ComparisonOperator {
 }
 
 private extension Syntax {
-    /// Whether the node is a member of a type or an extension.
-    var isInsideADeclGroup: Bool {
+    /// The type or extension that the node is a member of.
+    var enclosingDeclGroup: Syntax? {
         var node = parent
         while let current = node {
             if current.isProtocol(DeclGroupSyntax.self) {
-                return true
+                return current
             }
             node = current.parent
         }
-        return false
+        return nil
     }
 }

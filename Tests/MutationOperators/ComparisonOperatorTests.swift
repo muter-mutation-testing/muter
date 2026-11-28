@@ -226,6 +226,47 @@ final class ComparisonOperatorTests: XCTestCase {
         )
     }
 
+    /// The index has no access levels, so Muter reads them from the declaration.
+    func test_reachOfADeclaration() throws {
+        let source = """
+        public struct Open {
+            public static func a() {}
+            static func b() {}
+            private static func c() {}
+            fileprivate static func d() {}
+        }
+        public extension Open {
+            static func e() {}
+        }
+        extension Open {
+            static func f() {}
+        }
+        private func g() {}
+        """
+        let file = directory.appendingPathComponent("Access.swift")
+        try source.write(to: file, atomically: true, encoding: .utf8)
+        let lines = source.components(separatedBy: "\n")
+        func reach(of name: String) -> ComparisonOperator.Reach? {
+            let line = lines.firstIndex { $0.contains("func \(name)()") }!
+            let column = lines[line].utf8.distance(
+                from: lines[line].startIndex,
+                to: lines[line].range(of: "func \(name)")!.upperBound
+            )
+            return ComparisonOperator.reach(of: IndexOccurrence(
+                filePath: file.path, line: line + 1, column: column,
+                roles: .definition, symbol: IndexSymbol(name: name, usr: name, kind: .staticMethod), relations: []
+            ))
+        }
+
+        XCTAssertEqual(reach(of: "a"), .everywhere)
+        XCTAssertEqual(reach(of: "b"), .module)
+        XCTAssertEqual(reach(of: "c"), .nowhere)
+        XCTAssertEqual(reach(of: "d"), .file)
+        XCTAssertEqual(reach(of: "e"), .everywhere, "A public extension makes its members public")
+        XCTAssertEqual(reach(of: "f"), .module)
+        XCTAssertEqual(reach(of: "g"), .file, "private at file scope is fileprivate")
+    }
+
     // MARK: - Helpers
 
     private func visitor(_ id: MutationOperator.Id, for code: SourceFileSyntax, index: SymbolIndex?) -> MuterVisitor {
