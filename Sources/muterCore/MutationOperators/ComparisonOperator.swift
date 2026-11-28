@@ -52,7 +52,13 @@ enum ComparisonOperator {
             else {
                 return false
             }
-            return isVisible(definition, signature: candidateSignature, fromFile: filePath, index: index)
+            return isVisible(
+                definition,
+                signature: candidateSignature,
+                fromFile: filePath,
+                besideOperatorIn: SymbolIndex.module(of: signature),
+                index: index
+            )
         }
         if definesReplacement {
             return true
@@ -137,18 +143,23 @@ enum ComparisonOperator {
     }
 
     /// Whether the comparison in `filePath` can use the declaration. The index has no access
-    /// levels, so Muter reads the declaration.
+    /// levels, so Muter reads the declaration. A public declaration counts in the module of the
+    /// original operator, which the comparison already uses, or in the module of the comparison:
+    /// the file may not import another module.
     private static func isVisible(
         _ definition: IndexOccurrence,
         signature: String,
         fromFile filePath: String,
+        besideOperatorIn operatorModule: String,
         index: SymbolIndex
     ) -> Bool {
+        let module = SymbolIndex.module(of: signature)
+        let fileModule = index.moduleName(ofFile: filePath)
         switch reach(of: definition) {
         case .everywhere:
-            return true
+            return module == operatorModule || module == fileModule
         case .module:
-            return index.moduleName(ofFile: filePath) == SymbolIndex.module(of: signature)
+            return fileModule == module
         case .file:
             return index.isSameFile(definition.filePath, filePath)
         case .nowhere, nil:
