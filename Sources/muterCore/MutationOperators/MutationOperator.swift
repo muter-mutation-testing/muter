@@ -14,6 +14,10 @@ enum MutationOperator {
         case removeSideEffects = "RemoveSideEffects"
         case logicalOperator = "ChangeLogicalConnector"
         case swapTernary = "SwapTernary"
+        case swapBooleanLiteral = "SwapBooleanLiteral"
+        case swapRangeOperator = "SwapRangeOperator"
+        case aor = "ArithmeticOperatorReplacement"
+        case cbr = "ConditionalBoundaryReplacement"
 
         var visitor: VisitorInitializer {
             switch self {
@@ -25,6 +29,14 @@ enum MutationOperator {
                 return ChangeLogicalConnectorOperator.Visitor.init
             case .swapTernary:
                 return SwapTernaryOperator.Visitor.init
+            case .swapBooleanLiteral:
+                return SwapBooleanLiteralOperator.Visitor.init
+            case .swapRangeOperator:
+                return SwapRangeOperator.Visitor.init
+            case .aor:
+                return ArithmeticOperatorReplacement.Visitor.init
+            case .cbr:
+                return ConditionalBoundaryReplacement.Visitor.init
             }
         }
 

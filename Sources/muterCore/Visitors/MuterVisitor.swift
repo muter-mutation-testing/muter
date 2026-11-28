@@ -27,10 +27,6 @@ extension MutationSourceCodePreparationChange: Nullable {
 }
 
 class MuterVisitor: SyntaxAnyVisitor {
-    private let muterDisableTag = "muter:disable"
-    private let muterEnabledTag = "muter:enable"
-    private(set) var isDisabled = false
-
     let configuration: MuterConfiguration?
     let sourceCodeInfo: SourceCodeInfo
     let mutationOperatorId: MutationOperator.Id
@@ -38,7 +34,16 @@ class MuterVisitor: SyntaxAnyVisitor {
 
     var sourceCodePreparationChange: MutationSourceCodePreparationChange = .null
 
+    /// The symbols of the unmutated project, from the index store of the coverage build. `nil` when
+    /// Muter has no index: then an operator mutates without type information.
+    var symbolIndex: SymbolIndex?
+
+    /// The platform that the tests build for, when Muter can tell it from the test command.
+    private lazy var targetPlatform: TargetPlatform? = configuration.flatMap(TargetPlatform.init(configuration:))
+
     private(set) var schemataMappings: SchemataMutationMapping
+    /// The mutants that `muter:disable` comments turned off.
+    private(set) var ignoredMutants: [IgnoredMutant] = []
 
     required init(
         configuration: MuterConfiguration? = nil,
@@ -63,16 +68,22 @@ class MuterVisitor: SyntaxAnyVisitor {
             return .skipChildren
         }
 
-        checkNodeForDisableTag(node)
+        // The test build does not compile this code, so no test can kill a mutant in it.
+        if let clause = node.as(IfConfigClauseSyntax.self),
+           targetPlatform?.isInactive(clause) == true {
+            return .skipChildren
+        }
 
         return super.visitAny(node)
     }
 
-    func checkNodeForDisableTag(_ node: SyntaxProtocol) {
-        isDisabled = isDisabled
-            && !node.containsLineComment(muterEnabledTag)
-            || !isDisabled
-            && node.containsLineComment(muterDisableTag)
+    /// Tells if a `muter:disable` comment turns off this operator's mutants that start on `line`.
+    /// `line` is a reported line, so it does not count the lines that source preparation added.
+    func isDisabled(onLine line: Int) -> Bool {
+        sourceCodeInfo.disableDirectives.isDisabled(
+            mutationOperatorId,
+            onLine: line + sourceCodePreparationChange.newLines
+        )
     }
 
     private func hasTestCoverage(
@@ -87,28 +98,37 @@ class MuterVisitor: SyntaxAnyVisitor {
         return regionsWithoutCoverage.include { $0.contains(nodeRegion) }.isEmpty
     }
 
+    /// The node's code, from its first token to its last, without trivia. Coverage regions do not
+    /// include trailing whitespace or comments, so trivia would push the node outside a region that
+    /// does contain its code.
     private func nodeRegion(_ node: SyntaxProtocol) -> Region {
-        let start = startLocation(for: node)
-        let end = endLocation(for: node)
+        let range = range(of: node)
 
         return Region(
-            lineStart: start.line,
-            columnStart: start.column,
-            lineEnd: end.line,
-            columnEnd: end.column
+            lineStart: range.start.line,
+            columnStart: range.start.column,
+            lineEnd: range.end.line,
+            columnEnd: range.end.column
         )
+    }
+
+    /// The node's code, from its first token to just after its last, without trivia.
+    func range(of node: SyntaxProtocol) -> MutationRange {
+        let end = mutationPosition(
+            for: node.endLocation(
+                converter: sourceCodeInfo.locationConverter,
+                afterTrailingTrivia: false
+            )
+        )
+
+        return MutationRange(start: startLocation(for: node), end: end)
     }
 
     func startLocation(
         for node: SyntaxProtocol
     ) -> MutationPosition {
-        let converter = SourceLocationConverter(
-            fileName: sourceCodeInfo.path,
-            tree: sourceCodeInfo.code
-        )
-
         let sourceLocation = node.startLocation(
-            converter: converter
+            converter: sourceCodeInfo.locationConverter
         )
 
         return mutationPosition(
@@ -120,15 +140,33 @@ class MuterVisitor: SyntaxAnyVisitor {
         for node: SyntaxProtocol
     ) -> MutationPosition {
         let sourceLocation = node.endLocation(
-            converter: SourceLocationConverter(
-                fileName: sourceCodeInfo.path,
-                tree: sourceCodeInfo.code
-            ),
+            converter: sourceCodeInfo.locationConverter,
             afterTrailingTrivia: true
         )
 
         return mutationPosition(
             for: sourceLocation
+        )
+    }
+
+    /// The symbol that `token` refers to, such as the function that an operator calls, from the
+    /// index store. The index records positions in the file on disk, so the lines that source code
+    /// preparation adds are taken off.
+    func referencedSymbol(at token: TokenSyntax) -> IndexSymbol? {
+        referencedOccurrence(at: token)?.symbol
+    }
+
+    /// The occurrence of the symbol that `token` refers to, with its relations.
+    func referencedOccurrence(at token: TokenSyntax) -> IndexOccurrence? {
+        guard let symbolIndex else {
+            return nil
+        }
+
+        let location = token.startLocation(converter: sourceCodeInfo.locationConverter)
+        return symbolIndex.referencedOccurrence(
+            inFile: sourceCodeInfo.path,
+            line: location.line - sourceCodePreparationChange.newLines,
+            column: location.column
         )
     }
 
@@ -142,57 +180,56 @@ class MuterVisitor: SyntaxAnyVisitor {
         )
     }
 
+    /// The code block of `node` with `mutatedSyntax` in place of `node`, as source text. The text
+    /// is all a mutant needs: `MutationSwitch` parses it when it writes the mutated file. Keeping a
+    /// parsed tree for each mutant kept a copy of the whole code block, and its first parse, in
+    /// memory until the end of the run.
     func transform(
         node: SyntaxProtocol,
         mutatedSyntax: SyntaxProtocol,
         at mutationRange: Range<String.Index>? = nil
-    ) -> CodeBlockItemListSyntax {
-        let codeBlockItemListSyntax = node.codeBlockItemListSyntax
-        let codeBlockDescription = codeBlockItemListSyntax.description
-        let mutationDescription = mutatedSyntax.description
-        let range = mutationRange ?? codeBlockDescription.range(of: node.description)
-        let codeBlockTree = Parser.parse(source: codeBlockDescription)
-        guard let range
-        else {
-            return codeBlockItemListSyntax
+    ) -> String {
+        let codeBlockDescription = node.codeBlockItemListSyntax.description
+        guard let range = mutationRange ?? codeBlockDescription.range(of: node.description) else {
+            return codeBlockDescription
         }
 
-        let mutationPositionInCodeBlock = codeBlockDescription.distance(
-            to: range.lowerBound
-        )
-
-        let edit = IncrementalEdit(
-            offset: mutationPositionInCodeBlock,
-            length: node.description.utf8.count,
-            replacementLength: mutatedSyntax.description.utf8.count
-        )
-
-        let codeBlockWithMutation = codeBlockDescription.replacingCharacters(
+        return codeBlockDescription.replacingCharacters(
             in: range,
-            with: mutationDescription
+            with: mutatedSyntax.description
         )
-
-        let parseTransition = IncrementalParseTransition(
-            previousTree: codeBlockTree,
-            edits: ConcurrentEdits(edit),
-            lookaheadRanges: .init()
-        )
-
-        let mutationParsed = Parser.parseIncrementally(
-            source: codeBlockWithMutation,
-            parseTransition: parseTransition
-        )
-
-        return mutationParsed.tree.statements
     }
 
     func add(
         mutation: SyntaxProtocol,
         with syntax: SyntaxProtocol,
         at position: MutationPosition,
-        snapshot: MutationOperator.Snapshot
+        snapshot: MutationOperator.Snapshot,
+        startLine: Int? = nil,
+        mutatedNode: SyntaxProtocol? = nil,
+        replacement: String? = nil
     ) {
-        guard !isDisabled else {
+        // The code that the mutant changes. It is `syntax`, unless the operator gives a smaller node.
+        let range = range(of: mutatedNode ?? syntax)
+        // The source code that takes its place. The snapshot is for display: it puts multi-line code
+        // on one line, where a `//` comment would hide the rest of the code.
+        let replacement = replacement ?? mutation.trimmedDescription
+
+        // Operators that report the end of a multi-line node give its start line, so that a
+        // `muter:disable next-line` comment above the node applies to it.
+        guard !isDisabled(onLine: startLine ?? position.line) else {
+            ignoredMutants.append(
+                IgnoredMutant(
+                    point: MutationPoint(
+                        mutationOperatorId: mutationOperatorId,
+                        filePath: sourceCodeInfo.path,
+                        position: position
+                    ),
+                    snapshot: snapshot,
+                    range: range,
+                    replacement: replacement
+                )
+            )
             return
         }
 
@@ -200,7 +237,9 @@ class MuterVisitor: SyntaxAnyVisitor {
             with: syntax,
             mutation: mutation,
             at: position,
-            for: snapshot
+            for: snapshot,
+            range: range,
+            replacement: replacement
         )
 
         schemataMappings.add(
@@ -213,17 +252,21 @@ class MuterVisitor: SyntaxAnyVisitor {
         with syntax: SyntaxProtocol,
         mutation: SyntaxProtocol,
         at position: MutationPosition,
-        for snapshot: MutationOperator.Snapshot
+        for snapshot: MutationOperator.Snapshot,
+        range: MutationRange? = nil,
+        replacement: String? = nil
     ) -> MutationSchema {
         MutationSchema(
             filePath: sourceCodeInfo.path,
             mutationOperatorId: mutationOperatorId,
-            syntaxMutation: transform(
+            mutatedCode: transform(
                 node: syntax,
                 mutatedSyntax: mutation
             ),
             position: position,
-            snapshot: snapshot
+            snapshot: snapshot,
+            range: range,
+            replacement: replacement
         )
     }
 }

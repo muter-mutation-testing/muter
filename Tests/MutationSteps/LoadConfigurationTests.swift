@@ -44,6 +44,55 @@ final class LoadConfigurationTests: MuterTestCase {
         )
     }
 
+    // The legacy file was read from `/muter.conf.json`, at the root of the disk. The spy
+    // returns its contents for any path, so only the path shows it.
+    func test_migration_readsAndReplacesTheLegacyFileInTheProject() async throws {
+        fileManager.fileExistsToReturn = [true, false]
+        fileManager.fileContentsToReturn = loadJSONConfiguration()
+
+        _ = try await sut.run(with: state)
+
+        let legacy = "\(fixturesDirectory)/\(MuterConfiguration.legacyFileNameWithExtension)"
+        XCTAssertEqual(fileManager.contentsAtPath, [legacy])
+        XCTAssertEqual(fileManager.paths, [
+            "\(fixturesDirectory)/\(MuterConfiguration.fileNameWithExtension)",
+            legacy,
+        ])
+    }
+
+    func test_migration_inACustomFolder_staysThere() async throws {
+        fileManager.fileExistsToReturn = [true, false]
+        fileManager.fileContentsToReturn = loadJSONConfiguration()
+        state.runOptions = .make(configurationURL: URL(fileURLWithPath: "/some/custom/path"))
+
+        _ = try await sut.run(with: state)
+
+        XCTAssertEqual(fileManager.contentsAtPath, ["/some/custom/path/muter.conf.json"])
+        XCTAssertEqual(fileManager.paths, ["/some/custom/path/muter.conf.yml", "/some/custom/path/muter.conf.json"])
+    }
+
+    // Migrating would overwrite the YAML file with the legacy file's older settings.
+    func test_aYAMLFileWinsOverALegacyFile_whichStays() async throws {
+        fileManager.fileExistsToReturn = [true, true]
+        fileManager.fileContentsToReturn = loadYAMLConfiguration()
+
+        _ = try await sut.run(with: state)
+
+        XCTAssertEqual(fileManager.contentsAtPath, ["\(fixturesDirectory)/\(MuterConfiguration.fileNameWithExtension)"])
+        XCTAssertFalse(fileManager.methodCalls.contains("removeItem(atPath:)"))
+        XCTAssertFalse(fileManager.methodCalls.contains("createFile(atPath:contents:attributes:)"))
+    }
+
+    func test_aFailedMigration_keepsTheLegacyFile() async throws {
+        fileManager.fileExistsToReturn = [true, false]
+        fileManager.fileContentsToReturn = loadJSONConfiguration()
+        fileManager.createFileToReturn = false
+
+        _ = try await sut.run(with: state)
+
+        XCTAssertFalse(fileManager.methodCalls.contains("removeItem(atPath:)"))
+    }
+
     private func assertConfigurationsEquals(
         _ actual: Data?,
         _ expected: Data?
@@ -95,6 +144,72 @@ final class LoadConfigurationTests: MuterTestCase {
             }
 
             XCTAssertFalse(reason.isEmpty)
+        }
+    }
+
+    func test_whenExecutableIsABareCommandName_thenItIsResolvedToItsPathLocation() async throws {
+        fileManager.fileExistsToReturn = [false, true]
+        fileManager.fileContentsToReturn = MuterConfiguration(
+            executable: "swift",
+            arguments: ["test"]
+        ).asData
+        process.stdoutToBeReturned = "/usr/bin/swift\n"
+
+        let result = try await sut.run(with: state)
+
+        // A bare command name is only resolvable by searching PATH. Later steps run the test command
+        // from Muter's copy of the project, where `Process` would look for a file literally named
+        // "swift" — so the configuration has to carry the absolute path from here on.
+        XCTAssertEqual(process.executableURL?.path, "/usr/bin/which")
+        XCTAssertEqual(process.arguments, ["swift"])
+        XCTAssertEqual(
+            result.last,
+            .configurationParsed(
+                MuterConfiguration(executable: "/usr/bin/swift", arguments: ["test"])
+            )
+        )
+    }
+
+    func test_whenExecutableIsAnAbsolutePath_thenItIsLeftAlone() async throws {
+        fileManager.fileExistsToReturn = [false, true]
+        fileManager.fileContentsToReturn = MuterConfiguration(
+            executable: "/opt/homebrew/bin/swift",
+            arguments: ["test"]
+        ).asData
+
+        let result = try await sut.run(with: state)
+
+        XCTAssertNil(process.executableURL)
+        XCTAssertEqual(
+            result.last,
+            .configurationParsed(
+                MuterConfiguration(executable: "/opt/homebrew/bin/swift", arguments: ["test"])
+            )
+        )
+    }
+
+    func test_whenExecutableIsNotOnPath_thenFailWithAnActionableError() async throws {
+        fileManager.fileExistsToReturn = [false, true]
+        fileManager.fileContentsToReturn = MuterConfiguration(
+            executable: "swiftly",
+            arguments: ["test"]
+        ).asData
+
+        try await assertThrowsMuterError(
+            await sut.run(with: state)
+        ) { error in
+            // Reported verbatim: the configuration file itself parsed fine, so calling this a parsing
+            // error would point the user at the wrong problem.
+            guard case let .literal(reason) = error else {
+                XCTFail("Expected literal, got \(error)")
+                return
+            }
+
+            XCTAssertTrue(
+                reason.contains("swiftly"),
+                "Expected the error to name the executable it couldn't find, got: \(reason)"
+            )
+            XCTAssertTrue(reason.contains("PATH"), reason)
         }
     }
 

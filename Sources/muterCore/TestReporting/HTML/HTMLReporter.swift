@@ -20,9 +20,11 @@ private func htmlReport(
     let testReport = MuterTestReport(from: outcome)
 
     return HTML(
+        .lang(.english),
         .muterHeader(),
         .body(
             .div(
+                .themeToggle(),
                 .class("report"),
                 .muterHeader(from: testReport),
                 .main(
@@ -33,6 +35,8 @@ private func htmlReport(
                     ),
                     .divider("Mutation Operators per File"),
                     .mutationOperatorsPerFile(from: testReport),
+                    .divider("Test Failures per Mutation Operator"),
+                    .testFailuresPerOperator(from: testReport),
                     .divider("Applied Mutation Operators"),
                     .appliedOperators(from: testReport)
                 ),
@@ -54,12 +58,12 @@ private extension Date {
 extension Node where Context == HTML.DocumentContext {
     static func muterHeader() -> Self {
         let normalizeCSS = normalize
-        let reportCSS = report
+        let reportCSS = css
         let css = normalizeCSS + reportCSS
 
         return .head(
-            .attribute(named: "charset", value: "utf-8"),
             .title("Muter Report"),
+            .meta(.charset(.utf8)),
             .style(css),
             .raw("<script>\(javascript)</script>")
         )
@@ -98,7 +102,24 @@ extension Node where Context: HTML.BodyContext {
                     .p(.class("small"), "Operators Applied"),
                     .h1("\(testReport.totalAppliedMutationOperators)")
                 )
-            )
+            ),
+            .unwrap(testReport.averageNumberOfFailedTests) { average in
+                .div(
+                    .class("header-item"),
+                    .div(
+                        .class("box"),
+                        .style("background-color: #8e44ad"),
+                        .p(.class("small"), "Avg. Failed Tests"),
+                        .h1(.text(formatted(average)))
+                    )
+                )
+            }
+        )
+    }
+    
+    static func themeToggle() -> Self {
+        .div(
+            .button(.id("theme-toggle"), .class("theme-toggle"))
         )
     }
 
@@ -108,16 +129,24 @@ extension Node where Context: HTML.BodyContext {
     ) -> Self {
         .div(
             .p(
-                "In total, Muter introduced ",
+                "📝 In total, Muter introduced ",
                 .span(.class("strong"), "\(testReport.totalAppliedMutationOperators)"),
                 " mutants in ",
                 .span(.class("strong"), "\(testReport.fileReports.count)"),
                 " files."
             ),
-            .p("Muter took \(testReport.timeElapsed) to run."),
+            .if(
+                testReport.numberOfIgnoredMutants > 0,
+                .p(
+                    "🙈 ",
+                    .span(.class("strong"), "\(testReport.numberOfIgnoredMutants)"),
+                    " mutants were ignored because of muter:disable comments."
+                )
+            ),
+            .p("⏰ Muter took \(testReport.timeElapsed) to run."),
             .if(
                 !newVersion.isEmpty,
-                .p("The version \(newVersion) of Muter is available")
+                .p("🆕 The version \(newVersion) of Muter is available")
             )
         )
     }
@@ -167,13 +196,53 @@ extension Node where Context: HTML.BodyContext {
         )
     }
 
+    static func testFailuresPerOperator(from testReport: MuterTestReport) -> Self {
+        .div(
+            .class("test-failures-per-operator"),
+            .p(
+                .text(
+                    testReport.averageNumberOfFailedTests
+                        .map { "On average, each mutant made \(formatted($0)) tests fail." }
+                        ?? "No test run reported how many tests failed."
+                )
+            ),
+            .p(
+                .class("small"),
+                "Runs that did not report a count, such as build errors and timeouts, are left out."
+            ),
+            .table(
+                .id("test-failures-per-operator"),
+                .thead(
+                    .tr(
+                        .th("Mutation Operator"),
+                        .th("# of Mutants"),
+                        .th("Killed"),
+                        .th("Failed Tests"),
+                        .th("Average Failed Tests")
+                    )
+                ),
+                .tbody(
+                    .forEach(testReport.operatorReports) { report in
+                        .tr(
+                            .td(.class("left-aligned"), .text(report.mutationOperator.friendlyName)),
+                            .td(.class("right-aligned"), "\(report.numberOfMutants)"),
+                            .td(.class("right-aligned"), "\(report.numberOfKilledMutants)"),
+                            .td(.class("right-aligned"), "\(report.numberOfFailedTests)"),
+                            .td(.class("right-aligned"), .text(report.averageNumberOfFailedTests.map(formatted) ?? "-"))
+                        )
+                    }
+                )
+            )
+        )
+    }
+
     static func appliedOperators(from testReport: MuterTestReport) -> Self {
         .div(
             .class("applied-operators"),
             .div(
                 .class("toggle"),
                 .input(
-                    .id("show-more-mutation-operators-per-file"),
+                    .id("show-more-applied-operators"),
                     .type(.checkbox),
                     .attribute(named: "onclick", value: "showHide(this.checked, 'applied-operators');")
                 ),
@@ -197,7 +266,8 @@ extension Node where Context: HTML.BodyContext {
                     .th("File"),
                     .th("Applied Mutation Operator"),
                     .th("Changes"),
-                    .th("Mutation Test Result")
+                    .th("Mutation Test Result"),
+                    .th("Failed Tests")
                 )
             ),
             .tbody(
@@ -214,6 +284,10 @@ extension Node where Context: HTML.BodyContext {
                         .td(.class("mutation-snapshot"), .diff(of: report.appliedOperator)),
                         .td(
                             .raw("\(report.appliedOperator.testSuiteOutcome.asIcon)")
+                        ),
+                        .td(
+                            .class("right-aligned"),
+                            .text(report.appliedOperator.numberOfFailedTests.map(String.init) ?? "-")
                         )
                     )
                 }
@@ -240,7 +314,7 @@ extension Node where Context: HTML.BodyContext {
                     else:
                     .group(
                         .span(.class("snapshot-before"), "\(appliedOperator.mutationSnapshot.before)"),
-                        .span(.class("snapshot-arrow"), "→"),
+                        .span(.class("snapshot-arrow"), "\u{2192}"), // →
                         .span(.class("snapshot-after"), "\(appliedOperator.mutationSnapshot.after)")
                     )
                 )
@@ -259,15 +333,20 @@ extension Node where Context: HTML.BodyContext {
 private extension MutationOperator.Id {
     var friendlyName: String {
         switch self {
-        case .ror: return "Relational Operator Replacement"
-        case .removeSideEffects: return "Remove Side Effects"
-        case .logicalOperator: return "Change Logical Connector"
-        case .swapTernary: return "Swap Ternary"
+        case .ror: "Relational Operator Replacement"
+        case .removeSideEffects: "Remove Side Effects"
+        case .logicalOperator: "Change Logical Connector"
+        case .swapTernary: "Swap Ternary"
+        case .swapBooleanLiteral: "Swap Boolean Literal"
+        case .swapRangeOperator: "Swap Range Operator"
+        case .aor: "Arithmetic Operator Replacement"
+        case .cbr: "Conditional Boundary Replacement"
         }
     }
 }
 
 private extension TestSuiteOutcome {
+    // icons are from the collection: https://www.svgrepo.com/collection/openmoji-vectors/
     var asIcon: String {
         let icon: String
         switch self {
@@ -278,8 +357,11 @@ private extension TestSuiteOutcome {
             icon = testFailed
         case .buildError:
             icon = testBuildError
-        case .noCoverage:
+        case .noCoverage,
+             .ignored:
             icon = skipped
+        case .timeout:
+            icon = testTimeout
         }
 
         return icon.replacingOccurrences(of: "$title$", with: asMutationTestOutcome)
@@ -296,9 +378,9 @@ private extension MuterTestReport {
 
 private func coloredMutationScore(for score: Int) -> String {
     switch score {
-    case 0 ... 25: return "#f70000"
-    case 26 ... 50: return "#ce9400"
-    case 51 ... 75: return "#92b300"
-    default: return "#51a100"
+    case 0 ... 25: "#f70000"
+    case 26 ... 50: "#ce9400"
+    case 51 ... 75: "#92b300"
+    default: "#51a100"
     }
 }

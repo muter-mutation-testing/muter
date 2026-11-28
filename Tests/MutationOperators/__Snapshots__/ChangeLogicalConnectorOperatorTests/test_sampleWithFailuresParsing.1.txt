@@ -13,7 +13,7 @@
 // https://mandoc.bsd.lv/mdoc/intro/escaping.html
 extension String {
   func escapedMacroArgument() -> String {
-    if ProcessInfo.processInfo.environment["sampleWithFailuresParsing_ChangeLogicalConnector_55_24_2310"] != nil {
+    if __SwiftMutator.activeMutant == 0 {
     var escaped = ""
     var containsBlankCharacter = false
 
@@ -141,4 +141,11 @@ extension String {
 
     return escaped
   }
+}
+fileprivate enum __SwiftMutator {
+    #if compiler(>=6.2)
+    nonisolated static let activeMutant = ProcessInfo.processInfo.environment["MUTER_ACTIVE_MUTANT"].flatMap { Int($0) }
+    #else
+    static let activeMutant = ProcessInfo.processInfo.environment["MUTER_ACTIVE_MUTANT"].flatMap { Int($0) }
+    #endif
 }

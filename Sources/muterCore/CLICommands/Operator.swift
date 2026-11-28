@@ -161,7 +161,7 @@ private extension MutationOperator.Id {
             The \(
                 "relational operator replacement"
                     .italic
-            ) operator will invert conditional operators in your code based on this table:
+            ) operator will negate conditional operators in your code based on this table:
 
             +-------------------+------------------+
             | Original Operator | Changed Operator |
@@ -174,19 +174,19 @@ private extension MutationOperator.Id {
                 +-------------------+-----------------+
                 """.onCodeBlock
             )
-            |       \(" >= ".onCodeEscape)        |       \(" <= ".onCodeEscape)      |
+            |       \(" >= ".onCodeEscape)        |       \(" < ".onCodeEscape)       |
             \(
                 """
                 +-------------------+-----------------+
-                |       \(" <= ".onCodeEscape)        |       \(" >= ".onCodeEscape)      |
+                |       \(" <= ".onCodeEscape)        |       \(" > ".onCodeEscape)       |
                 +-------------------+-----------------+
                 """.onCodeBlock
             )
-            |       \(" > ".onCodeEscape)         |       \(" < ".onCodeEscape)       |
+            |       \(" > ".onCodeEscape)         |       \(" <= ".onCodeEscape)      |
             \(
                 """
                 +-------------------+-----------------+
-                |       \(" < ".onCodeEscape)         |       \(" > ".onCodeEscape)       |
+                |       \(" < ".onCodeEscape)         |       \(" >= ".onCodeEscape)      |
                 +-------------------+-----------------+
                 """.onCodeBlock
             )
@@ -214,6 +214,168 @@ private extension MutationOperator.Id {
                 }
                 """.onCodeBlock
             )
+            """
+        case .aor:
+            return """
+
+            \("Arithmetic Operator Replacement".bold)
+
+            The \("arithmetic operator replacement".italic) operator will change arithmetic operators in your code based on this table:
+
+            +-------------------+------------------+
+            | Original Operator | Changed Operator |
+            +-------------------+------------------+
+            |\("    +   and  +=    ".onCodeEscape)|\("   -   and  -=    ".onCodeEscape)|
+            |\("    -   and  -=    ".onCodeEscape)|\("   +   and  +=    ".onCodeEscape)|
+            |\("    *   and  *=    ".onCodeEscape)|\("   /   and  /=    ".onCodeEscape)|
+            |\("    /   and  /=    ".onCodeEscape)|\("   *   and  *=    ".onCodeEscape)|
+            +-------------------+------------------+
+
+            The purpose of this operator is to find calculations that the tests do not check.
+            It uses the type information of the index store, so it changes an operator only when it is the arithmetic of a number type, such as \("Int".asTypeDeclaration) or \("Double".asTypeDeclaration), and the type also has the new operator.
+            It leaves alone \("String".asTypeDeclaration) concatenation, operators of other types, and code that Muter has no index for.
+            For an integer type, one operand must be a value that is known only at run time, such as a parameter or a property, because the compiler rejects an overflow or a division by zero that it can compute at build time.
+
+            \("Mutating a calculation".bold)
+
+            \(
+                """
+                \("func".asKeyword) total(price: \("Int".asTypeDeclaration), shipping: \("Int".asTypeDeclaration)) -> \("Int".asTypeDeclaration) {
+                    price + shipping
+                }
+                """.onCodeBlock
+            )
+
+            becomes
+
+            \(
+                """
+                \("func".asKeyword) total(price: \("Int".asTypeDeclaration), shipping: \("Int".asTypeDeclaration)) -> \("Int".asTypeDeclaration) {
+                    price - shipping
+                }
+                """.onCodeBlock
+            )
+
+            """
+        case .cbr:
+            return """
+
+            \("Conditional Boundary Replacement".bold)
+
+            The \("conditional boundary replacement".italic) operator will move the boundary of comparisons in your code based on this table:
+
+            +-------------------+------------------+
+            | Original Operator | Changed Operator |
+            +-------------------+------------------+
+            |\("         <         ".onCodeEscape)|\("        <=        ".onCodeEscape)|
+            |\("         <=        ".onCodeEscape)|\("        <         ".onCodeEscape)|
+            |\("         >         ".onCodeEscape)|\("        >=        ".onCodeEscape)|
+            |\("         >=        ".onCodeEscape)|\("        >         ".onCodeEscape)|
+            +-------------------+------------------+
+
+            The purpose of this operator is to find off-by-one gaps in conditions.
+            Tests that never check the case where both values are equal will not notice the change.
+            It uses the type information of the index store, so it changes a comparison only when its type also has the new operator.
+            It leaves alone the operators of packages, and code that Muter has no index for.
+
+            \("Mutating a boundary".bold)
+
+            \(
+                """
+                \("if".asKeyword) count > \("10".asTypeDeclaration) {
+                    \("// something happens here".asComment)
+                }
+                """.onCodeBlock
+            )
+
+            becomes
+
+            \(
+                """
+                \("if".asKeyword) count >= \("10".asTypeDeclaration) {
+                    \("// something happens here".asComment)
+                }
+                """.onCodeBlock
+            )
+
+            """
+        case .swapRangeOperator:
+            return """
+
+            \("Swap Range Operator".bold)
+
+            The \("swap range operator".italic) operator will change range operators in your code based on this table:
+
+            +-------------------+------------------+
+            | Original Operator | Changed Operator |
+            +-------------------+------------------+
+            |\("        ...        ".onCodeEscape)|\("       ..<        ".onCodeEscape)|
+            |\("        ..<        ".onCodeEscape)|\("       ...        ".onCodeEscape)|
+            +-------------------+------------------+
+
+            The purpose of this operator is to find off-by-one gaps at the end of a range.
+            Tests that never reach the last element of a range will not notice the change.
+            Ranges outside a function, closure or accessor body (for example, a stored property's value) are not changed.
+
+            \("Mutating a range".bold)
+
+            \(
+                """
+                \("for".asKeyword) page \("in".asKeyword) 1\("...".asKeyword)pageCount {
+                    load(page)
+                }
+                """.onCodeBlock
+            )
+
+            becomes
+
+            \(
+                """
+                \("for".asKeyword) page \("in".asKeyword) 1\("..<".asKeyword)pageCount {
+                    load(page)
+                }
+                """.onCodeBlock
+            )
+
+            """
+        case .swapBooleanLiteral:
+            return """
+
+            \("Swap Boolean Literal".bold)
+
+            The \("swap boolean literal".italic) operator will change boolean literals in your code based on this table:
+
+            +-------------------+------------------+
+            | Original Literal  | Changed Literal  |
+            +-------------------+------------------+
+            |\("       true        ".onCodeEscape)|\("      false       ".onCodeEscape)|
+            |\("       false       ".onCodeEscape)|\("      true        ".onCodeEscape)|
+            +-------------------+------------------+
+
+            The purpose of this operator is to show whether your tests check a value, not only that it is set.
+            Removing a line that sets a value its default already has goes unnoticed; swapping the literal does not.
+            Literals outside a function, closure or accessor body (for example, a stored property's default value) are not changed.
+
+            \("Mutating a boolean literal".bold)
+
+            \(
+                """
+                \("func".asKeyword) \("enableSync".asDeclaration)() {
+                    settings.isSyncEnabled = \("true".asKeyword)
+                }
+                """.onCodeBlock
+            )
+
+            becomes
+
+            \(
+                """
+                \("func".asKeyword) \("enableSync".asDeclaration)() {
+                    settings.isSyncEnabled = \("false".asKeyword)
+                }
+                """.onCodeBlock
+            )
+
             """
         case .swapTernary:
             return """

@@ -6,8 +6,12 @@ class TokenAwareVisitor: MuterVisitor {
 
     override func visit(_ node: BinaryOperatorExprSyntax) -> SyntaxVisitorContinueKind {
         let `operator` = node.operator
-        guard canMutateToken(`operator`),
-              let oppositeOperator = oppositeOperator(for: `operator`.tokenKind)
+        // Outside a body (a stored property, a default parameter value, the top level of a file), the
+        // mutant would wrap declarations in an `if` at the top level, which does not compile.
+        guard node.isInsideABody,
+              canMutateToken(`operator`),
+              let oppositeOperator = oppositeOperator(for: `operator`.tokenKind),
+              canMutate(node, to: oppositeOperator)
         else {
             return .visitChildren
         }
@@ -36,6 +40,12 @@ class TokenAwareVisitor: MuterVisitor {
         node.isInsideCompilerDirective
             ? .skipChildren
             : .visitChildren
+    }
+
+    /// Whether to add the mutant that changes the operator of `node` to `replacement`. An operator
+    /// that needs more than the token to decide, such as the types of the operands, overrides it.
+    func canMutate(_ node: BinaryOperatorExprSyntax, to replacement: String) -> Bool {
+        true
     }
 
     private func oppositeOperator(for tokenKind: TokenKind) -> String? {
@@ -69,7 +79,7 @@ class TokenAwareVisitor: MuterVisitor {
         node: SyntaxProtocol,
         mutatedSyntax: SyntaxProtocol,
         at mutationRange: Range<String.Index>? = nil
-    ) -> CodeBlockItemListSyntax {
+    ) -> String {
         let codeBlockItemListSyntax = node.codeBlockItemListSyntax
         let codeBlockDescription = codeBlockItemListSyntax.description
         let utf8Offset = node.offsetInCodeBlockItemListSyntax(sourceCodeInfo)
@@ -83,9 +93,11 @@ class TokenAwareVisitor: MuterVisitor {
             offsetBy: nodePositionOffset
         )
 
+        // The range covers the original operator. The new one can be longer or shorter: a negated
+        // comparison changes length (`>` becomes `<=`).
         let nodeEndRange = codeBlockDescription.index(
             codeBlockDescription.startIndex,
-            offsetBy: nodePositionOffset + mutatedSyntax.description.count
+            offsetBy: nodePositionOffset + node.description.count
         )
         let mutationRangeInCodeBlock = nodeStartRange ..< nodeEndRange
 

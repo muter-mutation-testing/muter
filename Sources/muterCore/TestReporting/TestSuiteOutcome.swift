@@ -1,6 +1,6 @@
 import Foundation
 
-public enum TestSuiteOutcome: String, Codable, CaseIterable {
+enum TestSuiteOutcome: String, Codable, CaseIterable {
     /// Mutant survived
     case passed
     /// Mutant killed
@@ -8,6 +8,9 @@ public enum TestSuiteOutcome: String, Codable, CaseIterable {
     case buildError
     case runtimeError
     case noCoverage
+    case timeout
+    /// A `muter:disable` comment turned the mutant off, so Muter did not test it.
+    case ignored
 
     var asMutationTestOutcome: String {
         switch self {
@@ -21,12 +24,30 @@ public enum TestSuiteOutcome: String, Codable, CaseIterable {
             return "mutant killed (runtime error)"
         case .noCoverage:
             return "skipped (no coverage)"
+        case .timeout:
+            return "mutant killed (time out)"
+        case .ignored:
+            return "ignored (muter:disable)"
         }
+    }
+
+    /// The tests detected the mutant: a test failed, the tests crashed, or they did not finish in
+    /// time. A mutant that makes the code loop forever is detected, like in Stryker and PIT.
+    var isKilled: Bool {
+        self == .failed || self == .runtimeError || self == .timeout
     }
 }
 
 extension TestSuiteOutcome {
-    public static func from(testLog: String, terminationStatus: Int32) -> TestSuiteOutcome {
+    static func from(
+        testLog: String,
+        terminationStatus: Int32,
+        timeoutExecution: TestingExecutionResult? = nil
+    ) -> TestSuiteOutcome {
+        if timeoutExecution == .timeout {
+            return outcomeOfTimedOutRun(testLog)
+        }
+
         if logContainsBuildError(testLog) {
             return .buildError
         } else if logContainsTestFailure(testLog) {
@@ -38,6 +59,25 @@ extension TestSuiteOutcome {
         return .passed
     }
 
+    /// A run can hit the time limit after the mutant was already killed: xcodebuild waits a long time
+    /// before it restarts the tests after a crash, and the default limit is only a few baseline runs.
+    /// Such a mutant is killed, not timed out. Only a run whose log shows no failure and no crash
+    /// counts as a timeout.
+    private static func outcomeOfTimedOutRun(_ testLog: String) -> TestSuiteOutcome {
+        if logContainsTestFailure(testLog) {
+            return .failed
+        } else if logContainsCrash(testLog) {
+            return .runtimeError
+        }
+
+        return .timeout
+    }
+
+    private static func logContainsCrash(_ testLog: String) -> Bool {
+        testLog.contains("Fatal error:") ||
+            testLog.contains("Exited with unexpected signal code")
+    }
+
     private static func logContainsTestFailure(_ testLog: String) -> Bool {
         let entireTestLog = NSRange(testLog.startIndex..., in: testLog)
         let numberOfFailureMessages = testFailureRegEx.numberOfMatches(in: testLog, options: [], range: entireTestLog)
@@ -46,8 +86,8 @@ extension TestSuiteOutcome {
             testLog.contains(testFailedMessage(from: .buck))
     }
 
-    private static func testFailedMessage(from binaryType: BinaryType) -> String {
-        switch binaryType {
+    private static func testFailedMessage(from testingBuildSystem: TestingBuildSystem) -> String {
+        switch testingBuildSystem {
         case .xcodebuild: return "** TEST FAILED **"
         case .buck: return "TESTS FAILED: "
         case .swift: return " failures "
@@ -55,7 +95,7 @@ extension TestSuiteOutcome {
     }
 
     private static var testFailureRegEx: NSRegularExpression {
-        try! NSRegularExpression(pattern: "with ([1-9]{1}[0-9]{0,}) failure", options: [])
+        NSRegularExpression.regexWithPattern(#"test\(s\)? failed|with ([1-9][0-9]*) (failure|issue)|with ([1-9][0-9]*) tests? failed"#)
     }
 
     private static func terminationStatusIsSuccess(_ terminationStatus: Int32) -> Bool {
@@ -71,7 +111,7 @@ extension TestSuiteOutcome {
     }
 }
 
-private enum BinaryType {
+private enum TestingBuildSystem {
     case xcodebuild
     case buck
     case swift

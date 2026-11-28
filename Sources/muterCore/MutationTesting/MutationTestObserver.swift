@@ -15,6 +15,7 @@ extension Notification.Name {
 
     static let projectCopyStarted = Notification.Name("projectCopyStarted")
     static let projectCopyFinished = Notification.Name("projectCopyFinished")
+    static let projectCopySkippedVanishedFiles = Notification.Name("projectCopySkippedVanishedFiles")
 
     static let projectCoverageDiscoveryStarted = Notification.Name("projectCoverageDiscoveryStarted")
     static let projectCoverageDiscoveryFinished = Notification.Name("projectCoverageDiscoveryFinished")
@@ -30,6 +31,7 @@ extension Notification.Name {
 
     static let newMutationTestOutcomeAvailable = Notification.Name("newMutationTestOutcomeAvailable")
     static let newTestLogAvailable = Notification.Name("newTestLogAvailable")
+    static let baselineTestFailed = Notification.Name("baselineTestFailed")
 
     static let configurationFileCreated = Notification.Name("configurationFileCreated")
 
@@ -60,6 +62,7 @@ final class MutationTestObserver {
             (name: .updateCheckFinished, handler: handleUpdateCheckFinished),
 
             (name: .projectCopyStarted, handler: handleProjectCopyStarted),
+            (name: .projectCopySkippedVanishedFiles, handler: handleProjectCopySkippedVanishedFiles),
             (name: .projectCopyFinished, handler: handleProjectCopyFinished),
 
             (name: .projectCoverageDiscoveryStarted, handler: handleProjectCoverageDiscoveryStarted),
@@ -75,6 +78,7 @@ final class MutationTestObserver {
 
             (name: .newMutationTestOutcomeAvailable, handler: handleNewMutationTestOutcomeAvailable),
             (name: .newTestLogAvailable, handler: handleNewTestLogAvailable),
+            (name: .baselineTestFailed, handler: handleBaselineTestFailed),
 
             (name: .mutationTestingFinished, handler: handleMutationTestingFinished),
 
@@ -92,7 +96,7 @@ final class MutationTestObserver {
 
     func start() {
         loggingDirectory = createLoggingDirectory(
-            in: fileManager.currentDirectoryPath,
+            forProjectAt: fileManager.currentDirectoryPath,
             fileManager: fileManager
         )
 
@@ -126,6 +130,10 @@ extension MutationTestObserver {
 
     func handleProjectCopyStarted(notification: Notification) {
         logger.projectCopyStarted()
+    }
+
+    func handleProjectCopySkippedVanishedFiles(notification: Notification) {
+        (notification.object as? [String]).map(logger.projectCopySkippedVanishedFiles)
     }
 
     func handleProjectCopyFinished(notification: Notification) {
@@ -176,6 +184,16 @@ extension MutationTestObserver {
 
         logger.newMutationTestLogAvailable(mutationTestLog: mutationTestLog)
 
+        writeTestLog(mutationTestLog)
+    }
+
+    /// Records the log only. The abort message reports the failure to the console, and there is no
+    /// progress left to announce.
+    func handleBaselineTestFailed(notification: Notification) {
+        writeTestLog(notification.object as! MutationTestLog)
+    }
+
+    private func writeTestLog(_ mutationTestLog: MutationTestLog) {
         _ = fileManager.createFile(
             atPath: "\(loggingDirectory)/\(logFileName(from: mutationTestLog.mutationPoint))",
             contents: mutationTestLog.testLog.data(using: .utf8),

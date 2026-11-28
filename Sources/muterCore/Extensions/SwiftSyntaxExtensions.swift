@@ -1,6 +1,19 @@
 import SwiftSyntax
 
 extension SyntaxProtocol {
+    /// The node and the nodes inside it that have the type `T`.
+    func descendants<T: SyntaxProtocol>(_ type: T.Type) -> [T] {
+        var found: [T] = []
+        var pending: [Syntax] = [Syntax(self)]
+        while let node = pending.popLast() {
+            if let match = node.as(T.self) {
+                found.append(match)
+            }
+            pending.append(contentsOf: node.children(viewMode: .sourceAccurate))
+        }
+        return found
+    }
+
     var escapedDescription: String {
         description.replacingOccurrences(
             of: "\n",
@@ -80,11 +93,6 @@ extension SyntaxProtocol {
     var allChildren: SyntaxChildren {
         children(viewMode: .all)
     }
-
-    func containsLineComment(_ comment: String) -> Bool {
-        leadingTrivia.containsLineComment(comment)
-            || trailingTrivia.containsLineComment(comment)
-    }
 }
 
 extension SyntaxChildren {
@@ -124,23 +132,5 @@ extension FunctionDeclSyntax {
 extension ReturnClauseSyntax {
     var isReturningVoid: Bool {
         ["Void", "()"].contains(type.withoutTrivia().description.trimmed)
-    }
-}
-
-extension SwiftSyntax.Trivia {
-    func containsLineComment(_ comment: String) -> Bool {
-        contains { piece in
-            if case let .lineComment(commentText) = piece {
-                return commentText.contains(comment)
-            } else {
-                return false
-            }
-        }
-    }
-}
-
-extension Trivia? {
-    func containsLineComment(_ comment: String) -> Bool {
-        map { $0.containsLineComment(comment) } ?? false
     }
 }

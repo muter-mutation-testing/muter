@@ -58,14 +58,20 @@ extension MutationTestOutcome.Mutation {
         point: MutationPoint = .make(),
         snapshot: MutationOperator.Snapshot = .null,
         originalProjectDirectoryUrl: URL = URL(fileURLWithPath: ""),
-        mutatedProjectDirectoryURL: URL = URL(fileURLWithPath: "")
+        mutatedProjectDirectoryURL: URL = URL(fileURLWithPath: ""),
+        failedTests: Int? = nil,
+        range: MutationRange? = nil,
+        replacement: String? = nil
     ) -> Self {
         Self(
             testSuiteOutcome: testSuiteOutcome,
             mutationPoint: point,
             mutationSnapshot: snapshot,
             originalProjectDirectoryUrl: originalProjectDirectoryUrl,
-            mutatedProjectDirectoryURL: mutatedProjectDirectoryURL
+            mutatedProjectDirectoryURL: mutatedProjectDirectoryURL,
+            failedTests: failedTests,
+            range: range,
+            replacement: replacement
         )
     }
 }
@@ -138,7 +144,7 @@ extension MutationPosition: ExpressibleByIntegerLiteral {
     }
 }
 
-extension SwiftSyntax.SourceLocation: ExpressibleByIntegerLiteral {
+extension SwiftSyntax.SourceLocation: @retroactive ExpressibleByIntegerLiteral {
     public init(integerLiteral value: Int) {
         self.init(line: value, column: value, offset: value, file: "")
     }
@@ -154,12 +160,14 @@ extension Coverage {
     static func make(
         percent: Int = 0,
         filesWithoutCoverage: [FilePath] = [],
-        functionsCoverage: FunctionsCoverage = .null
+        functionsCoverage: FunctionsCoverage = .null,
+        indexStorePath: String? = nil
     ) -> Coverage {
         Coverage(
             percent: percent,
             filesWithoutCoverage: filesWithoutCoverage,
-            functionsCoverage: functionsCoverage
+            functionsCoverage: functionsCoverage,
+            indexStorePath: indexStorePath
         )
     }
 }
@@ -231,18 +239,24 @@ extension SchemataMutationMapping {
 
 extension MutationSchema {
     static func make(
+        id: Int = 0,
         filePath: String = "",
         mutationOperatorId: MutationOperator.Id = .ror,
         syntaxMutation: String = "",
         position: MutationPosition = .null,
-        snapshot: MutationOperator.Snapshot = .null
+        snapshot: MutationOperator.Snapshot = .null,
+        range: MutationRange? = nil,
+        replacement: String? = nil
     ) throws -> MutationSchema {
         try MutationSchema(
+            id: id,
             filePath: filePath,
             mutationOperatorId: mutationOperatorId,
             syntaxMutation: sourceCode(syntaxMutation).statements,
             position: position,
-            snapshot: snapshot
+            snapshot: snapshot,
+            range: range,
+            replacement: replacement
         )
     }
 }
@@ -274,12 +288,14 @@ extension MuterTestPlan {
     static func make(
         mutatedProjectPath: String = "",
         projectCoverage: Int = 0,
-        mappings: [SchemataMutationMapping] = []
+        mappings: [SchemataMutationMapping] = [],
+        ignoredMutants: [IgnoredMutant] = []
     ) -> MuterTestPlan {
         MuterTestPlan(
             mutatedProjectPath: mutatedProjectPath,
             projectCoverage: projectCoverage,
-            mappings: mappings
+            mappings: mappings,
+            ignoredMutants: ignoredMutants
         )
     }
 

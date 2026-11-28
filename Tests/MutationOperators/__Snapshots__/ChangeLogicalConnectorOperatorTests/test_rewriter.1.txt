@@ -3,9 +3,7 @@
 #endif
 
 func someCode() -> Bool {
-  if ProcessInfo.processInfo.environment[
-    "sampleWithLogicalOperators_ChangeLogicalConnector_6_18_101"] != nil
-  {
+  if __SwiftMutator.activeMutant == 0 {
     return false || false
   } else {
     return false && false
@@ -13,9 +11,7 @@ func someCode() -> Bool {
 }
 
 func someOtherCode() -> Bool {
-  if ProcessInfo.processInfo.environment[
-    "sampleWithLogicalOperators_ChangeLogicalConnector_10_17_160"] != nil
-  {
+  if __SwiftMutator.activeMutant == 0 {
     return true && true
   } else {
     return true || true
@@ -24,9 +20,7 @@ func someOtherCode() -> Bool {
 
 func isEnabledToShow() -> Bool {
   // バルーンの表示判定
-  if ProcessInfo.processInfo.environment[
-    "sampleWithLogicalOperators_ChangeLogicalConnector_15_18_256"] != nil
-  {
+  if __SwiftMutator.activeMutant == 0 {
     // バルーンの表示判定
     return false || false
     // バルーンの表示判定
@@ -35,4 +29,14 @@ func isEnabledToShow() -> Bool {
     return false && false
     // バルーンの表示判定
   }
+}
+private enum __SwiftMutator {
+  #if compiler(>=6.2)
+    nonisolated static let activeMutant = ProcessInfo.processInfo.environment["MUTER_ACTIVE_MUTANT"]
+      .flatMap { Int($0) }
+  #else
+    static let activeMutant = ProcessInfo.processInfo.environment["MUTER_ACTIVE_MUTANT"].flatMap {
+      Int($0)
+    }
+  #endif
 }

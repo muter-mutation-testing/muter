@@ -3,9 +3,34 @@ import SwiftSyntax
 
 typealias MutationSchemata = [MutationSchema]
 
+/// A key that identifies a code block by its STABLE source position (the UTF-8 byte offset of its
+/// first token) plus its text, rather than by SwiftSyntax node identity.
+///
+/// The mapping used to be keyed by `CodeBlockItemListSyntax` directly, but `Syntax` hashes on
+/// `SyntaxIdentifier` — i.e. node IDENTITY, tied to a specific parse tree. `ApplySchemata` re-parses
+/// each source file (on-demand re-parsing avoids memory exhaustion on large codebases), producing
+/// fresh node identities, so the rewriter's lookup never matched what discovery inserted — schemata
+/// were silently never applied and every mutant was reported as "survived" (0% score). Two parses of
+/// the same bytes yield the same offset + text, so this key is stable across re-parsing.
+struct CodeBlockKey: Hashable {
+    let offset: Int
+    let text: String
+
+    init(_ node: CodeBlockItemListSyntax) {
+        offset = node.positionAfterSkippingLeadingTrivia.utf8Offset
+        text = node.description
+    }
+
+    init(offset: Int, text: String) {
+        self.offset = offset
+        self.text = text
+    }
+}
+
 final class SchemataMutationMapping {
     let filePath: String
-    fileprivate var mappings: [CodeBlockItemListSyntax: MutationSchemata]
+    // The key holds the code block's text too, so `codeBlocks` and `description` read it from there.
+    fileprivate var mappings: [CodeBlockKey: MutationSchemata]
 
     var count: Int {
         mappings.count
@@ -16,11 +41,11 @@ final class SchemataMutationMapping {
     }
 
     var mutationSchemata: MutationSchemata {
-        Array(mappings.values).reduce([], +).sorted()
+        mappings.values.flatMap { $0 }.sorted()
     }
 
     var codeBlocks: [String] {
-        mappings.keys.map(\.description).sorted()
+        mappings.keys.map(\.text).sorted()
     }
 
     var fileName: String {
@@ -38,7 +63,7 @@ final class SchemataMutationMapping {
 
     fileprivate init(
         filePath: String = "",
-        mappings: [CodeBlockItemListSyntax: MutationSchemata]
+        mappings: [CodeBlockKey: MutationSchemata]
     ) {
         self.filePath = filePath
         self.mappings = mappings
@@ -48,20 +73,46 @@ final class SchemataMutationMapping {
         _ codeBlockSyntax: CodeBlockItemListSyntax,
         _ schemata: MutationSchema
     ) {
-        mappings[codeBlockSyntax, default: []].append(schemata)
+        mappings[CodeBlockKey(codeBlockSyntax), default: []].append(schemata)
     }
 
     func add(
         _ codeBlockSyntax: CodeBlockItemListSyntax,
         _ schemata: MutationSchemata
     ) {
-        mappings[codeBlockSyntax, default: []].append(contentsOf: schemata)
+        mappings[CodeBlockKey(codeBlockSyntax), default: []].append(contentsOf: schemata)
     }
 
     func schemata(
         _ codeBlockSyntax: CodeBlockItemListSyntax
     ) -> MutationSchemata? {
-        mappings[codeBlockSyntax]
+        mappings[CodeBlockKey(codeBlockSyntax)]
+    }
+
+    /// Numbers this file's mutants in order, from `first`, and returns the next free number.
+    func numberMutants(from first: Int) -> Int {
+        var numbers: [String: Int] = [:]
+        for (offset, schema) in mutationSchemata.enumerated() {
+            numbers[schema.positionKey] = first + offset
+        }
+
+        mappings = mappings.mapValues { schemata in
+            schemata.map { schema in
+                var numbered = schema
+                numbered.id = numbers[schema.positionKey] ?? schema.id
+                return numbered
+            }
+        }
+
+        return first + numbers.count
+    }
+
+    // Key-based add for merging two mappings without reconstructing a syntax node from text.
+    fileprivate func add(
+        _ key: CodeBlockKey,
+        _ schemata: MutationSchemata
+    ) {
+        mappings[key, default: []].append(contentsOf: schemata)
     }
 }
 
@@ -75,8 +126,15 @@ extension SchemataMutationMapping: Codable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
 
         let schematas = try container.decode([MutationSchema].self, forKey: .mappings)
-        let mappings = [CodeBlockItemListSyntax([]): schematas]
         let filePath = try container.decode(String.self, forKey: .filePath)
+
+        // Re-key each decoded schema by its own stable source offset rather than collapsing them all
+        // under one empty-block key (which previously merged every schema into a single mapping entry).
+        var mappings: [CodeBlockKey: MutationSchemata] = [:]
+        for schema in schematas {
+            let key = CodeBlockKey(offset: schema.position.utf8Offset, text: schema.snapshot.before)
+            mappings[key, default: []].append(schema)
+        }
 
         self.init(
             filePath: filePath,
@@ -110,28 +168,42 @@ func + (
         filePath: lhs.filePath
     )
 
-    let mergedMappgins = lhs.mappings.merging(rhs.mappings) { $0 + $1 }
+    let mergedMappings = lhs.mappings.merging(rhs.mappings) { $0 + $1 }
 
-    for (codeBlock, schemata) in mergedMappgins {
-        result.add(codeBlock, schemata)
+    for (key, schemata) in mergedMappings {
+        result.add(key, schemata)
     }
 
     return result
 }
 
 extension [SchemataMutationMapping] {
-    func mergeByFileName() -> Self {
-        var result = [FileName: SchemataMutationMapping]()
+    /// One mapping for each file. The key is the whole path: two files can have the same name, and
+    /// merging them by name put one file's mutants in the other file's mapping, where they were
+    /// never applied.
+    func mergeByFilePath() -> Self {
+        var result = [FilePath: SchemataMutationMapping]()
 
         for map in self {
-            if let exists = result[map.fileName] {
-                result[map.fileName] = exists + map
+            if let exists = result[map.filePath] {
+                result[map.filePath] = exists + map
             } else {
-                result[map.fileName] = map
+                result[map.filePath] = map
             }
         }
 
         return Array(result.values)
+    }
+
+    /// The mappings in file path order, with their mutants numbered from 1 across all files.
+    func numberedMutants() -> Self {
+        let sorted = sorted { $0.filePath < $1.filePath }
+        var next = 1
+        for mapping in sorted {
+            next = mapping.numberMutants(from: next)
+        }
+
+        return sorted
     }
 }
 
@@ -141,9 +213,12 @@ extension SchemataMutationMapping: CustomStringConvertible, CustomDebugStringCon
 
     var description: String {
         let description = mappings.keys.sorted().reduce(into: "") { accum, key in
+            let source = key.text
+                .replacingOccurrences(of: "\n", with: "\\n")
+                .replacingOccurrences(of: "\"", with: "\\\"")
             accum +=
                 """
-                source: "\(key.escapedDescription)",
+                source: "\(source)",
                 schemata: \(mappings[key]!)
                 """
         }
@@ -155,11 +230,8 @@ extension SchemataMutationMapping: CustomStringConvertible, CustomDebugStringCon
     }
 }
 
-extension CodeBlockItemListSyntax: Comparable {
-    public static func < (
-        lhs: SwiftSyntax.CodeBlockItemListSyntax,
-        rhs: SwiftSyntax.CodeBlockItemListSyntax
-    ) -> Bool {
-        lhs.description < rhs.description
+extension CodeBlockKey: Comparable {
+    static func < (lhs: CodeBlockKey, rhs: CodeBlockKey) -> Bool {
+        lhs.text < rhs.text
     }
 }

@@ -16,11 +16,14 @@ enum SwapTernaryOperator {
         }
 
         override func visit(_ node: TernaryExprSyntax) -> SyntaxVisitorContinueKind {
-            guard !node.containsComplexCauses else {
+            guard node.isInsideABody, !node.containsComplexCauses else {
                 return super.visit(node)
             }
 
             let mutatedSyntax = mutated(node)
+            guard mutatedSyntax.description != node.description else {
+                return super.visit(node)
+            }
             let position = endLocation(for: node)
             let snapshot = MutationOperator.Snapshot(
                 before: node.description.trimmed.inlined,
@@ -29,17 +32,19 @@ enum SwapTernaryOperator {
             )
 
             add(
-                mutation: mutated(node),
+                mutation: mutatedSyntax,
                 with: node,
                 at: position,
-                snapshot: snapshot
+                snapshot: snapshot,
+                startLine: startLocation(for: node).line
             )
 
             return super.visit(node)
         }
 
         override func visit(_ node: ExprListSyntax) -> SyntaxVisitorContinueKind {
-            guard containsTernayExpression(node) else {
+            // Only inside a body, as for the other operators: elsewhere the mutant does not compile.
+            guard node.isInsideABody, containsTernayExpression(node) else {
                 return super.visit(node)
             }
 
@@ -47,7 +52,12 @@ enum SwapTernaryOperator {
                 return super.visit(node)
             }
 
+            // `mutated` leaves some shapes as they are, for example `flag ? a : b + c`. A mutant
+            // with the original code can never be killed, so it would only lower the score.
             let mutatedSyntax = mutated(node)
+            guard mutatedSyntax.description != node.description else {
+                return super.visit(node)
+            }
             let position = endLocation(for: node)
             let snapshot = MutationOperator.Snapshot(
                 before: node.description.trimmed.inlined,
@@ -56,10 +66,11 @@ enum SwapTernaryOperator {
             )
 
             add(
-                mutation: mutated(node),
+                mutation: mutatedSyntax,
                 with: node,
                 at: position,
-                snapshot: snapshot
+                snapshot: snapshot,
+                startLine: startLocation(for: node).line
             )
 
             return super.visit(node)
@@ -88,18 +99,30 @@ enum SwapTernaryOperator {
                 return node
             }
 
-            let secondChoice = children[index + 1]
-                .withTrailingTrivia(.spaces(1))
-                .withLeadingTrivia(.spaces(1))
-            let firstChoice = ternary.thenExpression
-                .withTrailingTrivia(.spaces(1))
-                .withLeadingTrivia(.spaces(1))
+            // Only swap when the else-expression is a SINGLE trailing child (`… ? a : b`, so the
+            // ternary is at `index` and `b` at `index + 1`, the last element). When the else-expression
+            // is itself a comparison/sequence (`… ? a : c < d`), SwiftSyntax flattens `c < d` into
+            // multiple sibling children of the outer SequenceExpr; swapping would take only `c` and
+            // leave `< d` dangling, producing `x < y < d` — adjacent operators in a non-associative
+            // precedence group, a compile error. Skip rather than emit invalid code.
+            guard children.count == index + 2 else {
+                return node
+            }
 
-            children[index] = ExprSyntax(
-                UnresolvedTernaryExprSyntax(thenExpression: secondChoice)
-                    .withTrailingTrivia(.spaces(1))
-                    .withLeadingTrivia(.spaces(1))
-            )
+            // The two branches swap places, and each one takes the trivia of the place it moves to.
+            // The `?` and `:` tokens keep their own trivia. So the layout of the code stays the same:
+            // a line break or a `//` comment stays where it was, and does not hide the code after it.
+            let thenExpression = ternary.thenExpression
+            let elseExpression = children[index + 1]
+
+            let secondChoice = elseExpression
+                .withLeadingTrivia(thenExpression.leadingTrivia)
+                .withTrailingTrivia(thenExpression.trailingTrivia)
+            let firstChoice = thenExpression
+                .withLeadingTrivia(elseExpression.leadingTrivia)
+                .withTrailingTrivia(elseExpression.trailingTrivia)
+
+            children[index] = ExprSyntax(ternary.with(\.thenExpression, secondChoice))
             children[index + 1] = firstChoice
 
             return ExprListSyntax(children)

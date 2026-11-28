@@ -1,9 +1,21 @@
-if ProcessInfo.processInfo.environment["file_RelationalOperatorReplacement_1_10_9"] != nil {
-  if value != "バルーンの表示判定" {
+func check(_ value: String) {
+  if __SwiftMutator.activeMutant == 0 {
+    if value != "バルーンの表示判定" {
 
-  }
-} else {
-  if value == "バルーンの表示判定" {
+    }
+  } else {
+    if value == "バルーンの表示判定" {
 
+    }
   }
+}
+private enum __SwiftMutator {
+  #if compiler(>=6.2)
+    nonisolated static let activeMutant = ProcessInfo.processInfo.environment["MUTER_ACTIVE_MUTANT"]
+      .flatMap { Int($0) }
+  #else
+    static let activeMutant = ProcessInfo.processInfo.environment["MUTER_ACTIVE_MUTANT"].flatMap {
+      Int($0)
+    }
+  #endif
 }

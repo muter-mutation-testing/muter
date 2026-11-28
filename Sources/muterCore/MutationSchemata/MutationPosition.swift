@@ -31,6 +31,14 @@ struct MutationPosition: Codable, Equatable {
     }
 }
 
+/// Where the mutated code is in the source file. `start` is its first character and `end` is just
+/// after its last character, without the trivia around the code. Lines do not count the lines that
+/// Muter adds to the file before it mutates it, so they match the user's file.
+struct MutationRange: Codable, Equatable {
+    let start: MutationPosition
+    let end: MutationPosition
+}
+
 extension MutationPosition: Comparable {
     static func < (lhs: MutationPosition, rhs: MutationPosition) -> Bool {
         lhs.utf8Offset < rhs.utf8Offset &&
@@ -73,24 +81,14 @@ func == (lhs: AbsolutePosition, rhs: MutationPosition) -> Bool {
 
 extension SyntaxProtocol {
     func mutationPosition(with sourceCodeInfo: SourceCodeInfo) -> MutationPosition {
-        let converter = SourceLocationConverter(
-            fileName: sourceCodeInfo.path,
-            tree: sourceCodeInfo.code
-        )
-
-        let sourceLocation = converter.location(for: position)
+        let sourceLocation = sourceCodeInfo.locationConverter.location(for: position)
 
         return MutationPosition(sourceLocation: sourceLocation)
     }
 
     func line(with sourceCodeInfo: SourceCodeInfo) -> Int {
-        let converter = SourceLocationConverter(
-            fileName: sourceCodeInfo.path,
-            tree: sourceCodeInfo.code
-        )
-
         let sourceLocation = startLocation(
-            converter: converter
+            converter: sourceCodeInfo.locationConverter
         )
 
         return MutationPosition(sourceLocation: sourceLocation).line

@@ -33,7 +33,7 @@ final class PerformMutationTestingTests: MuterTestCase {
 
         XCTAssertEqual(ioDelegate.methodCalls, [
             // Base line
-            "runTestSuite(withSchemata:using:savingResultsIntoFileNamed:)",
+            "benchmarkTests(using:savingResultsIntoFileNamed:)",
             // First mutation
             "switchOn(schemata:for:at:)",
             "runTestSuite(withSchemata:using:savingResultsIntoFileNamed:)",
@@ -76,6 +76,58 @@ final class PerformMutationTestingTests: MuterTestCase {
         )
     }
 
+    func test_ignoredMutantsAreInTheOutcomeWithoutATestRun() async throws {
+        let ignoredMutant = IgnoredMutant(
+            point: .make(mutationOperatorId: .swapTernary, filePath: "/project_mutated/file.swift", position: 4),
+            snapshot: .make(before: "a ? b : c", after: "a ? c : b"),
+            range: MutationRange(start: .init(line: 4, column: 9), end: .init(line: 4, column: 18))
+        )
+        state.mutationMapping = []
+        state.ignoredMutants = [ignoredMutant]
+        ioDelegate.testSuiteOutcomes = [.passed]
+
+        let result = try await sut.run(with: state)
+
+        XCTAssertEqual(ioDelegate.methodCalls, ["benchmarkTests(using:savingResultsIntoFileNamed:)"])
+        XCTAssertEqual(
+            result, [
+                .mutationTestOutcomeGenerated(
+                    MutationTestOutcome(mutations: [
+                        MutationTestOutcome.Mutation.make(
+                            testSuiteOutcome: .ignored,
+                            point: ignoredMutant.point,
+                            snapshot: ignoredMutant.snapshot,
+                            originalProjectDirectoryUrl: state.projectDirectoryURL,
+                            mutatedProjectDirectoryURL: state.mutatedProjectDirectoryURL,
+                            range: ignoredMutant.range
+                        ),
+                    ])
+                ),
+            ]
+        )
+    }
+
+    func test_outcomeHasTheRangeOfTheMutant() async throws {
+        let range = MutationRange(start: .init(line: 2, column: 7), end: .init(line: 2, column: 8))
+        state.mutationMapping = try [
+            .make(
+                filePath: "/project_mutated/file.swift",
+                ("func f() {\n  print(a < b)\n}", [
+                    .make(id: 1, filePath: "/project_mutated/file.swift", range: range),
+                ])
+            ),
+        ]
+        ioDelegate.testSuiteOutcomes = [.passed, .failed]
+
+        let result = try await sut.run(with: state)
+
+        guard case let .mutationTestOutcomeGenerated(outcome) = result.first else {
+            return XCTFail("Expected a test outcome, got \(result)")
+        }
+        XCTAssertEqual(outcome.mutations.map(\.range), [range])
+        XCTAssertEqual(outcome.mutations.map(\.relativePath), ["file.swift"])
+    }
+
     func test_createLogFile() async throws {
         ioDelegate.testSuiteOutcomes = [.passed, .failed, .failed]
 
@@ -97,7 +149,7 @@ final class PerformMutationTestingTests: MuterTestCase {
         try await assertThrowsMuterError(
             await sut.run(with: state)
         ) { error in
-            guard case let .mutationTestingAborted(reason: .baselineTestFailed(log)) = error else {
+            guard case let .mutationTestingAborted(reason: .baselineTestFailed(log, _)) = error else {
                 XCTFail("Expected mutationTestingAborted, got \(error)")
                 return
             }
@@ -107,7 +159,7 @@ final class PerformMutationTestingTests: MuterTestCase {
 
         XCTAssertEqual(
             ioDelegate.methodCalls,
-            ["runTestSuite(withSchemata:using:savingResultsIntoFileNamed:)"]
+            ["benchmarkTests(using:savingResultsIntoFileNamed:)",]
         )
     }
 
@@ -117,7 +169,7 @@ final class PerformMutationTestingTests: MuterTestCase {
         try await assertThrowsMuterError(
             await sut.run(with: state)
         ) { error in
-            guard case let .mutationTestingAborted(reason: .baselineTestFailed(log)) = error else {
+            guard case let .mutationTestingAborted(reason: .baselineTestFailed(log, _)) = error else {
                 XCTFail("Expected mutationTestingAborted, got \(error)")
                 return
             }
@@ -126,7 +178,7 @@ final class PerformMutationTestingTests: MuterTestCase {
         }
 
         XCTAssertEqual(ioDelegate.methodCalls, [
-            "runTestSuite(withSchemata:using:savingResultsIntoFileNamed:)",
+            "benchmarkTests(using:savingResultsIntoFileNamed:)",
         ])
     }
 
@@ -136,7 +188,7 @@ final class PerformMutationTestingTests: MuterTestCase {
         try await assertThrowsMuterError(
             await sut.run(with: state)
         ) { error in
-            guard case let .mutationTestingAborted(reason: .baselineTestFailed(log)) = error else {
+            guard case let .mutationTestingAborted(reason: .baselineTestFailed(log, _)) = error else {
                 XCTFail("Expected mutationTestingAborted, got \(error)")
                 return
             }
@@ -145,8 +197,54 @@ final class PerformMutationTestingTests: MuterTestCase {
         }
 
         XCTAssertEqual(ioDelegate.methodCalls, [
-            "runTestSuite(withSchemata:using:savingResultsIntoFileNamed:)",
+            "benchmarkTests(using:savingResultsIntoFileNamed:)",
         ])
+    }
+
+    func test_whenBaselineFails_thenItsLogIsStillPublishedForWritingToDisk() async throws {
+        ioDelegate.testSuiteOutcomes = [.buildError]
+
+        // The baseline's output is the only evidence of why Muter can't start, and nothing else records
+        // it — so it has to be published even though the run is about to be aborted.
+        let expect = expectation(
+            forNotification: .baselineTestFailed,
+            object: nil,
+            notificationCenter: notificationCenter
+        ) { notification in
+            (notification.object as? MutationTestLog)?.mutationPoint == nil
+        }
+
+        // …and not as `.newTestLogAvailable`, which announces "Determined baseline for mutation
+        // testing" and starts the progress bar — neither of which happened.
+        let announcedSuccess = expectation(
+            forNotification: .newTestLogAvailable,
+            object: nil,
+            notificationCenter: notificationCenter
+        )
+        announcedSuccess.isInverted = true
+
+        try await assertThrowsMuterError(
+            await sut.run(with: state)
+        ) { _ in }
+
+        await fulfillment(of: [expect, announcedSuccess], timeout: 2)
+    }
+
+    func test_whenBaselineFails_thenTheAbortReasonCarriesTheMutatedFilePaths() async throws {
+        ioDelegate.testSuiteOutcomes = [.buildError]
+
+        try await assertThrowsMuterError(
+            await sut.run(with: state)
+        ) { error in
+            guard case let .mutationTestingAborted(reason: .baselineTestFailed(_, mutatedFilePaths)) = error else {
+                XCTFail("Expected mutationTestingAborted, got \(error)")
+                return
+            }
+
+            // Naming the files Muter rewrote is what lets the message tell a broken mutant apart from
+            // a misconfigured test command.
+            XCTAssertEqual(mutatedFilePaths, ["/some/path", "/some/path"])
+        }
     }
 
     func test_whenEncountersFiveConsecutiveBuildErrors_thenCancelMutationTesting() async throws {
@@ -167,7 +265,7 @@ final class PerformMutationTestingTests: MuterTestCase {
         )
 
         XCTAssertEqual(ioDelegate.methodCalls, [
-            "runTestSuite(withSchemata:using:savingResultsIntoFileNamed:)",
+            "benchmarkTests(using:savingResultsIntoFileNamed:)",
             "switchOn(schemata:for:at:)",
             "runTestSuite(withSchemata:using:savingResultsIntoFileNamed:)",
             "switchOn(schemata:for:at:)",
@@ -198,7 +296,7 @@ final class PerformMutationTestingTests: MuterTestCase {
 
         XCTAssertEqual(ioDelegate.methodCalls, [
             // base line
-            "runTestSuite(withSchemata:using:savingResultsIntoFileNamed:)",
+            "benchmarkTests(using:savingResultsIntoFileNamed:)",
             "switchOn(schemata:for:at:)",
             // First operator
             "runTestSuite(withSchemata:using:savingResultsIntoFileNamed:)",

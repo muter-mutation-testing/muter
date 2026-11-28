@@ -10,7 +10,12 @@
               "line" : 88
             }
           },
-          "testSuiteOutcome" : "failed"
+          "mutationSnapshot" : {
+            "after" : "&&",
+            "before" : "||",
+            "description" : "changed || to &&"
+          },
+          "testSuiteOutcome" : "killed"
         },
         {
           "mutationPoint" : {
@@ -20,7 +25,12 @@
               "line" : 88
             }
           },
-          "testSuiteOutcome" : "failed"
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
         },
         {
           "mutationPoint" : {
@@ -30,7 +40,12 @@
               "line" : 88
             }
           },
-          "testSuiteOutcome" : "failed"
+          "mutationSnapshot" : {
+            "after" : ">=",
+            "before" : "<",
+            "description" : "changed < to >="
+          },
+          "testSuiteOutcome" : "killed"
         },
         {
           "mutationPoint" : {
@@ -40,7 +55,12 @@
               "line" : 92
             }
           },
-          "testSuiteOutcome" : "failed"
+          "mutationSnapshot" : {
+            "after" : ">=",
+            "before" : "<",
+            "description" : "changed < to >="
+          },
+          "testSuiteOutcome" : "killed"
         },
         {
           "mutationPoint" : {
@@ -50,11 +70,16 @@
               "line" : 90
             }
           },
-          "testSuiteOutcome" : "passed"
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "result.append(element)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "killed"
         }
       ],
       "fileName" : "FFCParserCombinator.swift",
-      "mutationScore" : 80
+      "mutationScore" : 100
     },
     {
       "appliedOperators" : [
@@ -66,7 +91,12 @@
               "line" : 103
             }
           },
-          "testSuiteOutcome" : "failed"
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
         },
         {
           "mutationPoint" : {
@@ -76,7 +106,12 @@
               "line" : 180
             }
           },
-          "testSuiteOutcome" : "failed"
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
         },
         {
           "mutationPoint" : {
@@ -86,7 +121,12 @@
               "line" : 204
             }
           },
-          "testSuiteOutcome" : "failed"
+          "mutationSnapshot" : {
+            "after" : "<=",
+            "before" : ">",
+            "description" : "changed > to <="
+          },
+          "testSuiteOutcome" : "killed"
         },
         {
           "mutationPoint" : {
@@ -96,7 +136,12 @@
               "line" : 254
             }
           },
-          "testSuiteOutcome" : "failed"
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
         },
         {
           "mutationPoint" : {
@@ -106,7 +151,12 @@
               "line" : 282
             }
           },
-          "testSuiteOutcome" : "failed"
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
         },
         {
           "mutationPoint" : {
@@ -116,7 +166,12 @@
               "line" : 282
             }
           },
-          "testSuiteOutcome" : "failed"
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
         },
         {
           "mutationPoint" : {
@@ -126,7 +181,12 @@
               "line" : 282
             }
           },
-          "testSuiteOutcome" : "failed"
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
         },
         {
           "mutationPoint" : {
@@ -136,7 +196,12 @@
               "line" : 180
             }
           },
-          "testSuiteOutcome" : "failed"
+          "mutationSnapshot" : {
+            "after" : "s == .minus ? 1 : -1",
+            "before" : "s == .minus ? -1 : 1",
+            "description" : "swapped ternary operator"
+          },
+          "testSuiteOutcome" : "killed"
         },
         {
           "mutationPoint" : {
@@ -146,14 +211,42 @@
               "line" : 204
             }
           },
-          "testSuiteOutcome" : "failed"
+          "mutationSnapshot" : {
+            "after" : "e > 0 ? \"\" : \"+\"",
+            "before" : "e > 0 ? \"+\" : \"\"",
+            "description" : "swapped ternary operator"
+          },
+          "testSuiteOutcome" : "killed"
         }
       ],
       "fileName" : "StringParsing.swift",
       "mutationScore" : 100
     }
   ],
-  "globalMutationScore" : 92,
-  "numberOfKilledMutants" : 13,
+  "globalMutationScore" : 100,
+  "numberOfIgnoredMutants" : 0,
+  "numberOfKilledMutants" : 14,
+  "operatorReports" : [
+    {
+      "mutationOperator" : "RelationalOperatorReplacement",
+      "numberOfKilledMutants" : 10,
+      "numberOfMutants" : 10
+    },
+    {
+      "mutationOperator" : "RemoveSideEffects",
+      "numberOfKilledMutants" : 1,
+      "numberOfMutants" : 1
+    },
+    {
+      "mutationOperator" : "ChangeLogicalConnector",
+      "numberOfKilledMutants" : 1,
+      "numberOfMutants" : 1
+    },
+    {
+      "mutationOperator" : "SwapTernary",
+      "numberOfKilledMutants" : 2,
+      "numberOfMutants" : 2
+    }
+  ],
   "totalAppliedMutationOperators" : 14
 }

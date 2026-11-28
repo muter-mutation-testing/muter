@@ -1,7 +1,7 @@
 
 Relational Operator Replacement
 
-The relational operator replacement operator will invert conditional operators in your code based on this table:
+The relational operator replacement operator will negate conditional operators in your code based on this table:
 
 +-------------------+------------------+
 | Original Operator | Changed Operator |
@@ -10,13 +10,13 @@ The relational operator replacement operator will invert conditional operators i
 +-------------------+-----------------+
 |        !=         |        ==       |
 +-------------------+-----------------+
-|        >=         |        <=       |
+|        >=         |        <        |
 +-------------------+-----------------+
-|        <=         |        >=       |
+|        <=         |        >        |
 +-------------------+-----------------+
-|        >          |        <        |
+|        >          |        <=       |
 +-------------------+-----------------+
-|        <          |        >        |
+|        <          |        >=       |
 +-------------------+-----------------+
 
 
@@ -130,5 +130,63 @@ becomes
 
 func stringify(_ a: Bool -> String {
     return a ? "false" : "true"
+}
+
+
+
+Swap Boolean Literal
+
+The swap boolean literal operator will change boolean literals in your code based on this table:
+
++-------------------+------------------+
+| Original Literal  | Changed Literal  |
++-------------------+------------------+
+|       true        |      false       |
+|       false       |      true        |
++-------------------+------------------+
+
+The purpose of this operator is to show whether your tests check a value, not only that it is set.
+Removing a line that sets a value its default already has goes unnoticed; swapping the literal does not.
+Literals outside a function, closure or accessor body (for example, a stored property's default value) are not changed.
+
+Mutating a boolean literal
+
+func enableSync() {
+    settings.isSyncEnabled = true
+}
+
+becomes
+
+func enableSync() {
+    settings.isSyncEnabled = false
+}
+
+
+
+Swap Range Operator
+
+The swap range operator operator will change range operators in your code based on this table:
+
++-------------------+------------------+
+| Original Operator | Changed Operator |
++-------------------+------------------+
+|        ...        |       ..<        |
+|        ..<        |       ...        |
++-------------------+------------------+
+
+The purpose of this operator is to find off-by-one gaps at the end of a range.
+Tests that never reach the last element of a range will not notice the change.
+Ranges outside a function, closure or accessor body (for example, a stored property's value) are not changed.
+
+Mutating a range
+
+for page in 1...pageCount {
+    load(page)
+}
+
+becomes
+
+for page in 1..<pageCount {
+    load(page)
 }
 

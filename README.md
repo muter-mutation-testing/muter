@@ -97,9 +97,38 @@ If you're curious about how a mutation score is different than test code coverag
 
 ## Installation
 
-Muter is available through [Homebrew](https://brew.sh/). Run the following command to install Muter:
+You can install Muter with [mise](https://mise.jdx.dev/) or with [Homebrew](https://brew.sh/). Muter runs your tests, so you need Xcode or a Swift toolchain.
+
+### mise
+
+Each Muter release has a prebuilt universal macOS binary (arm64 and x86_64). mise downloads it with its `github` backend, in a few seconds.
+
+To install Muter for your user:
 
 ```sh
+mise use --global github:muter-mutation-testing/muter@17
+```
+
+To pin Muter for a project, add it to the project's `mise.toml`:
+
+```toml
+[tools]
+"github:muter-mutation-testing/muter" = "17"
+```
+
+Then run `mise install` in the project.
+
+Use an exact version, such as `17`. mise can hide a release for some days after it is published (its `minimum_release_age` setting), so `latest` can still install the previous release.
+
+To build Muter from source with mise instead, use the `spm` backend: `spm:muter-mutation-testing/muter@17`. The build takes a few minutes.
+
+### Homebrew
+
+Muter is available from its own Homebrew tap. Homebrew builds Muter from source, which takes a few minutes. Homebrew loads a formula from a third-party tap only after you trust it. Run the following commands to install Muter:
+
+```sh
+brew tap muter-mutation-testing/formulae
+brew trust --formula muter-mutation-testing/formulae/muter
 brew install muter-mutation-testing/formulae/muter
 ```
 
@@ -110,14 +139,14 @@ You can build Muter from source, and get the latest set of features/improvements
 ```sh
 git clone https://github.com/muter-mutation-testing/muter.git
 cd muter
-make install
+make install prefix=$(brew --prefix)
 ```
 
 If you've already installed Muter via homebrew, this will install over it. If you've done this, and want to go back to the latest version you've downloaded through homebrew, run the following:
 
 ```sh
-make uninstall
-brew link muter
+make uninstall prefix=$(brew --prefix)
+brew unlink muter && brew link muter
 ```
 
 ## Development
@@ -174,7 +203,11 @@ Should you need to modify any of the options, you can use the list below to unde
 
     **NOTE**: Doesn't support overloading currently - all function calls with a matching name will be skipped.
 
+    With an [index store](#type-information), a name matches the called function exactly: `log` matches `log("x")` but not `catalog()`. Without an index, Muter uses a substring match of the call.
+
 - `coverageThreshold` - when present Muter will ignore files that have a coverage value less than this option.
+- `mutationTestTimeout` - the maximum time in seconds that a test suite is allowed to run before being terminated. This prevents mutations from causing infinite loops or hanging tests. If not specified, each mutant's test run is stopped after 3 times as long as the baseline test run took, and never less than 10 seconds.
+- `mutationTestWorkers` - how many mutants to test at the same time. Each extra worker runs your test suite in its own copy of the mutated project, made with `cp -c`, which clones files on APFS instead of copying them. Only SwiftPM projects (`executable` is `swift`) run in parallel, because `xcodebuild` test runs share an `.xctestrun` file and DerivedData. Defaults to 1.
 
 Below is an example pulled directly from the `ExampleApp` project.
 The configuration file will end up looking something like this:
@@ -232,7 +265,7 @@ Muter defaults to `run` when you don't specify any subcommands
 --files-to-mutate       Only mutate a given list of source code files (Supports glob expressions like Sources/**/*.swift)
 --skip-coverage         Skips the step in which Muter runs your project to filter out files without coverage.
 -o, --output <output>   Output file for the report to be saved.
---operators <operators> The list of mutant operators to be used: RelationalOperatorReplacement, RemoveSideEffects, ChangeLogicalConnector, SwapTernary
+--operators <operators> The list of mutant operators to be used: RelationalOperatorReplacement, RemoveSideEffects, ChangeLogicalConnector, SwapTernary, SwapBooleanLiteral, SwapRangeOperator, ArithmeticOperatorReplacement, ConditionalBoundaryReplacement
 --skip-update-check     Skips the step in which Muter checks for newer versions.
 -c, --configuration     The path to the muter configuration file.
 ```
@@ -252,9 +285,32 @@ plain: (default) prints the report to stdout.
 json: prints the report in JSON format.
 html: prints an HTML report.
 xcode: prints mutation test results in real-time, as they are produced, in a format that Xcode can use to report them in the Issue Navigator.
+stryker: prints the report in the mutation testing report schema of Stryker (version 2).
 ```
 
 Note: If you pass `--output` muter will save the report, instead of using stdout.
+
+**Stryker report format**
+
+The `stryker` format follows the [mutation testing report schema](https://github.com/stryker-mutator/mutation-testing-elements/tree/master/packages/report-schema) of Stryker. Tools that read this schema can show Muter's results, for example the [mutation-testing-elements](https://github.com/stryker-mutator/mutation-testing-elements) HTML report and the [Stryker Dashboard](https://dashboard.stryker-mutator.io).
+
+```shell
+muter run --format stryker --output mutation-report.json
+```
+
+The report has the full source of each mutated file and the location of each mutant in it. Muter's outcomes become these statuses:
+
+| Muter outcome | Stryker status |
+|---|---|
+| mutant survived | `Survived` |
+| mutant killed (test failure) | `Killed` |
+| mutant killed (runtime error) | `Killed` |
+| mutant killed (time out) | `Timeout` |
+| build error | `CompileError` |
+| skipped (no coverage) | `NoCoverage` |
+| ignored (muter:disable) | `Ignored` |
+
+A test run that crashed is `Killed`, because Muter counts it as killed. Its `statusReason` says that it was a runtime error. With these statuses, the score that the tools show is Muter's mutation score. The report uses Stryker's default thresholds: 80 for high and 60 for low.
 
 **Operators documentation**
 
@@ -281,6 +337,68 @@ func f() {
     functionB()
 }
 ```
+
+Add mutation operator names to turn off only those operators. Separate the names with commas or spaces. `muter:enable` takes the same names.
+
+```swift
+// muter:disable RemoveSideEffects, SwapTernary
+func log() {
+    print(isDebug ? "debug" : "release")
+}
+// muter:enable RemoveSideEffects, SwapTernary
+```
+
+Use `next-line` to turn off only the mutants that start on the next line:
+
+```swift
+// muter:disable next-line RelationalOperatorReplacement
+let isEmpty = items.count == 0
+```
+
+Write a reason after a colon. Muter ignores the text after the colon:
+
+```swift
+// muter:disable next-line: this only changes a log message
+logger.info("done")
+```
+
+The operator names are:
+
+- `RelationalOperatorReplacement`
+- `RemoveSideEffects`
+- `ChangeLogicalConnector`
+- `SwapTernary`
+- `SwapBooleanLiteral`
+- `SwapRangeOperator`
+- `ArithmeticOperatorReplacement`
+- `ConditionalBoundaryReplacement`
+
+A comment without a known operator name applies to all operators.
+
+The reports show the turned-off mutants as `ignored (muter:disable)`. Muter does not test them, and they do not count in the mutation score.
+
+### Code that the tests do not compile
+
+Muter does not mutate the code in an `#if` block that the test build leaves out. No test can kill a mutant in such code, so it would always count as a survived mutant. For example, when your tests run on macOS, Muter leaves out the code in `#if canImport(UIKit)` and `#if os(iOS)`.
+
+Muter finds the platform in your test command:
+
+- `swift`: the platform of the machine that runs Muter.
+- `xcodebuild`: the platform in the `-destination` argument, such as `platform=iOS Simulator,name=iPhone 16` or `platform=macOS`.
+
+Muter evaluates only conditions that it knows for sure: `os(...)`, `targetEnvironment(simulator)`, and `canImport` of `Foundation`, `UIKit`, `AppKit` and `Darwin` (and of `Glibc` on Apple platforms). It mutates the code in a block with any other condition, such as a custom flag (`DEBUG`), `swift(>=5.9)` or `canImport` of a package. It also mutates all blocks when it cannot tell the platform, for example with a destination that has a `variant` (Mac Catalyst, Designed for iPad), a watchOS destination or a test command other than `swift` and `xcodebuild`, such as a script.
+
+### Type information
+
+The build that measures coverage also writes an index store, in which the compiler records the type of each symbol. Muter adds `--enable-index-store` to a `swift` test command, and `COMPILER_INDEX_STORE_ENABLE=YES` to an `xcodebuild` test command. If your test command already sets one of these, Muter keeps your setting.
+
+Muter reads the index of the files that it can mutate, before it discovers the mutants. It needs the `libIndexStore` library of the Swift toolchain. Without an index, for example with `--skip-coverage`, Muter mutates as before. Xcode writes the index into the derived data folder of the project. Muter finds that folder from `OBJROOT`, so it finds no index when a project moves its intermediate files out of derived data. Set `MUTER_DEBUG_COVERAGE` in the environment to see where Muter finds the index and how much it reads.
+
+The `ArithmeticOperatorReplacement` operator uses the index. It changes `+`, `-`, `*` and `/` only where the index shows the arithmetic of a number type, so that every mutant still compiles. Without an index, it changes nothing. See the [mutation operators](Docs/mutation_operators.md#arithmetic-operator-replacement) for the rules.
+
+The `ConditionalBoundaryReplacement` operator also needs the index. It changes `<` to `<=` and `>` to `>=`, and back, only where the type of the comparison has the new operator. With the index, `RelationalOperatorReplacement` does not change a comparison of your type to an operator that the type does not have. See [Conditional Boundary Replacement](Docs/mutation_operators.md#conditional-boundary-replacement).
+
+The `RemoveSideEffects` operator also uses the index. It matches each call by the function that it calls, so it removes `printer.send(job)` although the text contains `print`, and it keeps calls to functions that return `Never`. See [Remove Side Effects with type information](Docs/mutation_operators.md#with-type-information).
 
 ## Mutant Schemata
 
@@ -325,7 +443,8 @@ In case Muter fails to run due to a compilation error, you can assess the mutate
 - Disable or relax linting rules that would cause a build error as a consequence of a code change not matching your project's style. Muter operates on your source code and then rebuilds it, and the change it introduces could trigger your linter if it's part of your build process.
 - Running Muter can be a lengthy process, so be sure to allocate enough time for the test to finish.
 - Because Muter can take a while to run, it is recommended to exclude UI or journey tests from your test suite. We recommend creating separate schemes or targets for mutation testing. However, you should feel free to run these kinds of tests if you're okay with the longer feedback cycle.
-- Don’t be dogmatic about your mutation score - in practice, 100% is not always possible.
+- Don't be dogmatic about your mutation score - in practice, 100% is not always possible.
+- Configure test timeouts appropriately - Muter supports test timeouts to prevent infinite loops or hanging tests. You can configure this through the `mutationTestTimeout` option in your configuration file. This is especially important for mutation testing since mutations can sometimes cause infinite loops.
 
 ## Example Test Report
 
@@ -339,7 +458,7 @@ Check out this example to familiarize yourself with what a report looks like.
 
 Muter supports any platform that compiles and tests using `xcodebuild`, which includes iOS, macOS, tvOS, and watchOS.
 
-Muter can run only on macOS 10.15 or higher.
+Muter can run only on macOS 13 or higher.
 
 **Does Muter support UI test suites?**
 
