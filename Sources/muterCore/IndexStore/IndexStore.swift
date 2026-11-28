@@ -51,6 +51,8 @@ struct IndexRoles: OptionSet, Hashable {
     static let implicit = IndexRoles(rawValue: 1 << 8)
     static let childOf = IndexRoles(rawValue: 1 << 9)
     static let baseOf = IndexRoles(rawValue: 1 << 10)
+    /// The symbol implements the related symbol, such as a requirement of `Comparable`.
+    static let overrideOf = IndexRoles(rawValue: 1 << 11)
     /// The related symbol is the type of the value that a method is called on, such as
     /// `DispatchSemaphore` for `semaphore.wait()`.
     static let receivedBy = IndexRoles(rawValue: 1 << 12)
@@ -101,13 +103,16 @@ final class IndexStore {
 
     /// Every occurrence in the Swift files under `directory`. A record that several units share is
     /// read once.
-    func occurrences(inFilesUnder directory: String) -> [IndexOccurrence] {
+    func occurrences(
+        inFilesUnder directory: String,
+        where isWanted: (IndexOccurrence) -> Bool = { _ in true }
+    ) -> [IndexOccurrence] {
         let prefixes = Set([directory, Self.resolved(directory)])
             .map { $0.hasSuffix("/") ? $0 : $0 + "/" }
 
         return occurrences(inFilesWhere: { filePath in
             filePath.hasSuffix(".swift") && prefixes.contains(where: filePath.hasPrefix)
-        })
+        }, where: isWanted)
     }
 
     /// Every occurrence in these files. Paths match after symbolic links resolve, because the
@@ -123,7 +128,10 @@ final class IndexStore {
         })
     }
 
-    private func occurrences(inFilesWhere isIncluded: (String) -> Bool) -> [IndexOccurrence] {
+    private func occurrences(
+        inFilesWhere isIncluded: (String) -> Bool,
+        where isWanted: (IndexOccurrence) -> Bool = { _ in true }
+    ) -> [IndexOccurrence] {
         var records: [String: String] = [:] // record name: source file path
         for unit in unitNames() {
             for (record, filePath) in recordDependencies(ofUnit: unit) where isIncluded(filePath) {
@@ -132,7 +140,7 @@ final class IndexStore {
         }
 
         return records.sorted { $0.key < $1.key }.flatMap { record, filePath in
-            occurrences(inRecord: record, filePath: filePath)
+            occurrences(inRecord: record, filePath: filePath).filter(isWanted)
         }
     }
 

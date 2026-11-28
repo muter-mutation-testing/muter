@@ -55,6 +55,36 @@
       "appliedOperators" : [
         {
           "mutationPoint" : {
+            "mutationOperatorId" : "ConditionalBoundaryReplacement",
+            "position" : {
+              "column" : 42,
+              "line" : 34
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : ">=",
+            "before" : ">",
+            "description" : "changed > to >="
+          },
+          "testSuiteOutcome" : "passed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "ConditionalBoundaryReplacement",
+            "position" : {
+              "column" : 37,
+              "line" : 40
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : ">=",
+            "before" : ">",
+            "description" : "changed > to >="
+          },
+          "testSuiteOutcome" : "passed"
+        },
+        {
+          "mutationPoint" : {
             "mutationOperatorId" : "RelationalOperatorReplacement",
             "position" : {
               "column" : 42,
@@ -85,7 +115,7 @@
         }
       ],
       "fileName" : "FontFeatures.swift",
-      "mutationScore" : 100
+      "mutationScore" : 50
     },
     {
       "appliedOperators" : [
@@ -892,7 +922,7 @@
       "mutationScore" : 0
     }
   ],
-  "globalMutationScore" : 70,
+  "globalMutationScore" : 68,
   "numberOfIgnoredMutants" : 0,
   "numberOfKilledMutants" : 38,
   "operatorReports" : [
@@ -925,8 +955,13 @@
       "mutationOperator" : "ArithmeticOperatorReplacement",
       "numberOfKilledMutants" : 7,
       "numberOfMutants" : 7
+    },
+    {
+      "mutationOperator" : "ConditionalBoundaryReplacement",
+      "numberOfKilledMutants" : 0,
+      "numberOfMutants" : 2
     }
   ],
   "projectCodeCoverage" : 78,
-  "totalAppliedMutationOperators" : 54
+  "totalAppliedMutationOperators" : 56
 }
