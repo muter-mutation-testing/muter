@@ -15,7 +15,7 @@ Original Operator | Negated Operator
 
 The purpose of this operator is to highlight how your tests respond to changes in branching logic. A well-engineered test suite will be able to fail clearly in response to code taking a different branch than it expected.
 
-With the [index store](../README.md#type-information), a comparison of one of your types changes only to an operator that the type has. A type can define `<` without conforming to `Comparable`, and then it has no `>=`: such a mutant does not compile, and all mutants build together. The operator still changes the comparison when the type conforms to `Comparable` (or `Equatable`, for `==` and `!=`), or when the type defines the new operator itself. Without an index, or when the index cannot tell, for example for an operator of a package, every comparison changes.
+With the [index store](../README.md#type-information), a comparison of one of your types changes only to an operator that the type has. A type can define `<` without conforming to `Comparable`, and then it has no `>=`: such a mutant does not compile, and all mutants build together. The operator skips a comparison only when the index proves this: Muter knows all the supertypes of the type, from all the files of the project, and no operator of the project can apply. Without an index, or when the index cannot tell, for example for an operator or a protocol of a package, every comparison changes.
 
 ### Mutating an equality check
 ```swift

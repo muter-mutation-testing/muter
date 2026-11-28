@@ -47,7 +47,6 @@ enum ROROperator {
             return ComparisonOperator.typeHas(
                 replacement,
                 symbol: symbol,
-                operator: node.operator.text,
                 inFile: sourceCodeInfo.path,
                 index: symbolIndex
             ) != false

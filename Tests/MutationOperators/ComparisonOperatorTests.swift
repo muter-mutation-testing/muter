@@ -159,10 +159,11 @@ final class ComparisonOperatorTests: XCTestCase {
 
         let store = directory.appendingPathComponent("Store")
         try IndexStoreFixture.compile([sourceFile], into: directory, indexStore: store, toolchain: toolchain)
-        let occurrences = try IndexStore(path: store.path, library: library).occurrences(inFilesUnder: directory.path)
-        index = SymbolIndex(
-            occurrences: occurrences,
-            signatures: SwiftDemangler(toolchain: toolchain).demangle(SymbolIndex.swiftFunctionUSRs(in: occurrences))
+        index = LoadSymbolIndex.index(
+            of: try IndexStore(path: store.path, library: library),
+            files: [sourceFile.path],
+            projectDirectory: directory.path,
+            demangle: SwiftDemangler(toolchain: toolchain).demangle
         )
     }
 
@@ -267,6 +268,129 @@ final class ComparisonOperatorTests: XCTestCase {
         XCTAssertEqual(reach(of: "g"), .file, "private at file scope is fileprivate")
     }
 
+    /// Relational Operator Replacement keeps every mutant that the index does not prove wrong. The
+    /// types conform through a protocol, a superclass, an extension in a file that Muter does not
+    /// mutate, or conditionally, and some have `private` names or generic operators.
+    func test_relationalOperatorReplacement_skipsOnlyOnProof() throws {
+        let source = """
+        import Foundation
+        protocol Mine: Comparable {}
+        struct Inherited: Mine {
+            static func < (l: Inherited, r: Inherited) -> Bool { true }
+        }
+        struct Far {
+            static func < (l: Far, r: Far) -> Bool { true }
+            static func == (l: Far, r: Far) -> Bool { true }
+        }
+        struct Generic<T> {
+            static func < (l: Generic, r: Generic) -> Bool { true }
+        }
+        extension Generic: Equatable, Comparable where T: Equatable {
+            static func == (l: Generic, r: Generic) -> Bool { true }
+        }
+        class Base: Equatable {
+            static func == (l: Base, r: Base) -> Bool { true }
+        }
+        final class Sub: Base {
+            static func == (l: Sub, r: Sub) -> Bool { true }
+        }
+        private struct Hidden: Comparable {
+            static func < (l: Hidden, r: Hidden) -> Bool { true }
+        }
+        enum Color {
+            case red
+            static func == (l: Color, r: Color) -> Bool { true }
+        }
+        protocol Ranked {}
+        extension Ranked {
+            static func < (l: Self, r: Self) -> Bool { true }
+            static func >= (l: Self, r: Self) -> Bool { true }
+        }
+        struct Card: Ranked {
+            static func < (l: Card, r: Card) -> Bool { true }
+        }
+        struct Elsewhere {
+            static func < (l: Elsewhere, r: Elsewhere) -> Bool { true }
+        }
+        struct Loose: Codable {
+            static func < (l: Loose, r: Loose) -> Bool { true }
+        }
+        struct Inner {
+            static func < (l: Inner, r: Inner) -> Bool { true }
+            private static func >= (l: Inner, r: Inner) -> Bool { true }
+            func compare(_ o: Inner) -> Bool {
+                o < o // none: Swift does not find a private member operator
+            }
+        }
+        struct Outer {
+            private struct Nested {
+                static func < (l: Nested, r: Nested) -> Bool { true }
+                static func >= (l: Nested, r: Nested) -> Bool { true }
+            }
+            private func compare(_ o: Nested) -> Bool {
+                o < o // ror: a private nested type
+            }
+        }
+        private func comparisons(_ i: Inherited, _ f: Far, _ g: Generic<Int>, _ s: Sub, _ h: Hidden, _ c: Color, _ k: Card, _ e: Elsewhere, _ l: Loose) -> [Bool] {
+            var all: [Bool] = []
+            all.append(i < i) // ror cbr: through a protocol
+            all.append(f < f) // ror cbr: an extension in another file
+            all.append(g < g) // ror: a conditional conformance
+            all.append(s == s) // ror: through a superclass
+            all.append(h < h) // ror cbr: a private type
+            all.append(c == c) // ror: an enum without a written conformance
+            all.append(k < k) // ror: an operator of a protocol extension
+            all.append(e < e) // ror: a free operator in another file
+            all.append(l < l) // none: Codable gives no comparison
+            return all
+        }
+        """
+        let other = """
+        extension Far: Comparable {}
+        func >= (l: Elsewhere, r: Elsewhere) -> Bool { true }
+        """
+        let sources = directory.appendingPathComponent("Two")
+        try FileManager.default.createDirectory(at: sources, withIntermediateDirectories: true)
+        let mutated = sources.appendingPathComponent("A.swift")
+        let notMutated = sources.appendingPathComponent("B.swift")
+        try source.write(to: mutated, atomically: true, encoding: .utf8)
+        try other.write(to: notMutated, atomically: true, encoding: .utf8)
+
+        let storePath = directory.appendingPathComponent("TwoStore").path
+        XCTAssertEqual(
+            try compilerErrors([mutated, notMutated], arguments: ["-c", "-index-store-path", storePath], directory: sources),
+            ""
+        )
+        let library = try XCTUnwrap(IndexStoreLibrary(toolchain: toolchain))
+        let store = try IndexStore(path: storePath, library: library)
+        let index = LoadSymbolIndex.index(
+            of: store,
+            files: [mutated.path],
+            projectDirectory: sources.path,
+            demangle: SwiftDemangler(toolchain: toolchain).demangle
+        )
+
+        for (id, name) in [(MutationOperator.Id.ror, "ror"), (.cbr, "cbr")] {
+            let code = Parser.parse(source: source)
+            let visitor = id.visitor(nil, SourceCodeInfo(path: mutated.path, code: code), [])
+            visitor.symbolIndex = index
+            visitor.walk(code)
+            let lines = source.components(separatedBy: "\n")
+            let found = Set(visitor.schemataMappings.mutationSchemata.map { lines[$0.position.line - 1] })
+            let expected = Set(lines.filter { line in
+                guard let marker = line.range(of: "// ") else { return false }
+                return line[marker.upperBound...].prefix { $0 != ":" }.split(separator: " ").contains(Substring(name))
+            })
+            XCTAssertEqual(found.sorted(), expected.sorted(), name)
+
+            let mapping = [visitor.schemataMappings].mergeByFilePath().numberedMutants().first
+            let rewritten = MuterRewriter(try XCTUnwrap(mapping)).rewrite(code).description
+            let file = directory.appendingPathComponent("Rewritten\(name).swift")
+            try rewritten.write(to: file, atomically: true, encoding: .utf8)
+            XCTAssertEqual(try compilerErrors([file, notMutated], arguments: ["-typecheck"], directory: sources), "", rewritten)
+        }
+    }
+
     // MARK: - Helpers
 
     private func visitor(_ id: MutationOperator.Id, for code: SourceFileSyntax, index: SymbolIndex?) -> MuterVisitor {
@@ -300,6 +424,10 @@ final class ComparisonOperatorTests: XCTestCase {
     }
 
     private func compilerErrors(_ file: URL) throws -> String {
+        try compilerErrors([file], arguments: ["-typecheck"], directory: directory)
+    }
+
+    private func compilerErrors(_ files: [URL], arguments: [String], directory: URL) throws -> String {
         let process = Foundation.Process()
         #if os(macOS)
         process.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
@@ -308,7 +436,8 @@ final class ComparisonOperatorTests: XCTestCase {
         process.executableURL = toolchain.tool("swiftc")
         process.arguments = []
         #endif
-        process.arguments! += ["-parse-as-library", "-module-name", "Mutated", "-typecheck", file.path]
+        process.arguments! += ["-parse-as-library", "-module-name", "Mutated"] + arguments + files.map(\.path)
+        process.currentDirectoryURL = directory
         let output = Pipe()
         process.standardOutput = output
         process.standardError = output

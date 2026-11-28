@@ -41,7 +41,6 @@ enum ConditionalBoundaryReplacement {
             return ComparisonOperator.typeHas(
                 replacement,
                 symbol: symbol,
-                operator: node.operator.text,
                 inFile: sourceCodeInfo.path,
                 index: symbolIndex
             ) == true

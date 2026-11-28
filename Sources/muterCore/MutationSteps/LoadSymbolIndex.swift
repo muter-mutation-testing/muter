@@ -37,19 +37,36 @@ struct LoadSymbolIndex: MutationStep {
 
         do {
             let store = try IndexStore(path: path, library: library)
-            let occurrences = store.occurrences(inFiles: state.sourceFileCandidates)
-            // The type-aware operators check the signatures of functions: Arithmetic Operator
-            // Replacement the type of an operator, Remove Side Effects a `Never` result, also of a
-            // function from another module. Properties and types need none. One `swift-demangle`
-            // run reads them all.
-            let signatures = demangle(SymbolIndex.swiftFunctionUSRs(in: occurrences).sorted())
-            let index = SymbolIndex(occurrences: occurrences, signatures: signatures)
-            CoverageDiagnostics.debug("index store: \(path), \(index.count) occurrences, \(signatures.count) signatures")
+            let index = Self.index(
+                of: store,
+                files: state.sourceFileCandidates,
+                projectDirectory: state.mutatedProjectDirectoryURL.path,
+                demangle: demangle
+            )
+            CoverageDiagnostics.debug("index store: \(path), \(index.count) occurrences, \(index.signatureCount) signatures")
             return [.symbolIndexLoaded(index)]
         } catch {
             CoverageDiagnostics.debug("index store: \(error)")
             return []
         }
+    }
+
+    /// The index of `files`, with the type facts of all the files under `projectDirectory`: a type
+    /// can conform to a protocol in a file that Muter does not mutate.
+    static func index(
+        of store: IndexStore,
+        files: [String],
+        projectDirectory: String,
+        demangle: ([String]) -> [String: String]
+    ) -> SymbolIndex {
+        let occurrences = store.occurrences(inFiles: files)
+        // The type-aware operators check the signatures of functions: Arithmetic Operator
+        // Replacement the type of an operator, Remove Side Effects a `Never` result, also of a
+        // function from another module. Properties and types need none. One `swift-demangle`
+        // run reads them all.
+        let typeFacts = store.occurrences(inFilesUnder: projectDirectory, where: SymbolIndex.isTypeFact)
+        let signatures = demangle(SymbolIndex.swiftFunctionUSRs(in: occurrences + typeFacts).sorted())
+        return SymbolIndex(occurrences: occurrences, typeFacts: typeFacts, signatures: signatures)
     }
 
     static func toolchainLibrary() -> IndexStoreLibrary? {
