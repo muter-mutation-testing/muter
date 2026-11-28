@@ -203,6 +203,8 @@ Should you need to modify any of the options, you can use the list below to unde
 
     **NOTE**: Doesn't support overloading currently - all function calls with a matching name will be skipped.
 
+    With an [index store](#type-information), a name matches the called function exactly: `log` matches `log("x")` but not `catalog()`. Without an index, Muter uses a substring match of the call.
+
 - `coverageThreshold` - when present Muter will ignore files that have a coverage value less than this option.
 - `mutationTestTimeout` - the maximum time in seconds that a test suite is allowed to run before being terminated. This prevents mutations from causing infinite loops or hanging tests. If not specified, each mutant's test run is stopped after 3 times as long as the baseline test run took, and never less than 10 seconds.
 - `mutationTestWorkers` - how many mutants to test at the same time. Each extra worker runs your test suite in its own copy of the mutated project, made with `cp -c`, which clones files on APFS instead of copying them. Only SwiftPM projects (`executable` is `swift`) run in parallel, because `xcodebuild` test runs share an `.xctestrun` file and DerivedData. Defaults to 1.
@@ -392,6 +394,8 @@ The build that measures coverage also writes an index store, in which the compil
 Muter reads the index of the files that it can mutate, before it discovers the mutants. It needs the `libIndexStore` library of the Swift toolchain. Without an index, for example with `--skip-coverage`, Muter mutates as before. Xcode writes the index into the derived data folder of the project. Muter finds that folder from `OBJROOT`, so it finds no index when a project moves its intermediate files out of derived data. Set `MUTER_DEBUG_COVERAGE` in the environment to see where Muter finds the index and how much it reads.
 
 The `ArithmeticOperatorReplacement` operator uses the index. It changes `+`, `-`, `*` and `/` only where the index shows the arithmetic of a number type, so that every mutant still compiles. Without an index, it changes nothing. See the [mutation operators](Docs/mutation_operators.md#arithmetic-operator-replacement) for the rules.
+
+The `RemoveSideEffects` operator also uses the index. It matches each call by the function that it calls, so it removes `printer.send(job)` although the text contains `print`, and it keeps calls to functions that return `Never`. See [Remove Side Effects with type information](Docs/mutation_operators.md#with-type-information).
 
 ## Mutant Schemata
 

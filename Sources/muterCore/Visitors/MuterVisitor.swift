@@ -153,12 +153,17 @@ class MuterVisitor: SyntaxAnyVisitor {
     /// index store. The index records positions in the file on disk, so the lines that source code
     /// preparation adds are taken off.
     func referencedSymbol(at token: TokenSyntax) -> IndexSymbol? {
+        referencedOccurrence(at: token)?.symbol
+    }
+
+    /// The occurrence of the symbol that `token` refers to, with its relations.
+    func referencedOccurrence(at token: TokenSyntax) -> IndexOccurrence? {
         guard let symbolIndex else {
             return nil
         }
 
         let location = token.startLocation(converter: sourceCodeInfo.locationConverter)
-        return symbolIndex.referencedSymbol(
+        return symbolIndex.referencedOccurrence(
             inFile: sourceCodeInfo.path,
             line: location.line - sourceCodePreparationChange.newLines,
             column: location.column

@@ -81,8 +81,9 @@ final class LoadSymbolIndexTests: XCTestCase {
         XCTAssertNil(index.definedSymbol(inFile: other.path, line: 1, column: 6))
     }
 
-    /// Only the arithmetic operators need a signature, so only their names go to `swift-demangle`.
-    func test_demanglesTheArithmeticOperators() async throws {
+    /// Only the arithmetic operators and the project's functions need a signature, so only they go
+    /// to `swift-demangle`.
+    func test_demanglesTheArithmeticOperatorsAndTheProjectFunctions() async throws {
         let toolchain = try XCTUnwrap(SwiftToolchain.current(), "No Swift toolchain")
         guard IndexStoreLibrary(toolchain: toolchain) != nil else {
             throw XCTSkip("The toolchain at \(toolchain.usrDirectory.path) has no libIndexStore.")
@@ -103,8 +104,10 @@ final class LoadSymbolIndexTests: XCTestCase {
         guard case let .symbolIndexLoaded(index) = try XCTUnwrap(changes.first) else {
             return XCTFail("Expected a symbol index, got \(changes)")
         }
-        XCTAssertEqual(demangled.count, 1, "Only +, not > or max: \(demangled)")
+        XCTAssertEqual(demangled.count, 2, "Only + and sample, not > or max: \(demangled)")
         let plus = try XCTUnwrap(index.referencedSymbol(inFile: file.path, line: 1, column: 45))
         XCTAssertEqual(index.signature(of: plus), "static Swift.Int.+ infix(Swift.Int, Swift.Int) -> Swift.Int")
+        let sample = try XCTUnwrap(index.definedSymbol(inFile: file.path, line: 1, column: 6))
+        XCTAssertEqual(index.signature(of: sample), "Fixture.sample(Swift.Int, Swift.Int) -> Swift.Bool")
     }
 }

@@ -38,11 +38,14 @@ struct LoadSymbolIndex: MutationStep {
         do {
             let store = try IndexStore(path: path, library: library)
             let occurrences = store.occurrences(inFiles: state.sourceFileCandidates)
-            // Only the operators that a type-aware operator checks need a signature. One
-            // `swift-demangle` run reads them all.
-            let signatures = demangle(
+            // Only the symbols that a type-aware operator checks need a signature: the arithmetic
+            // operators, and the project's functions, which Remove Side Effects checks for a
+            // `Never` result. One `swift-demangle` run reads them all.
+            let usrs = Set(
                 SymbolIndex.referencedUSRs(in: occurrences, named: ArithmeticOperatorReplacement.symbolNames)
+                    + SymbolIndex.definedFunctionUSRs(in: occurrences)
             )
+            let signatures = demangle(usrs.sorted())
             let index = SymbolIndex(occurrences: occurrences, signatures: signatures)
             CoverageDiagnostics.debug("index store: \(path), \(index.count) occurrences, \(signatures.count) signatures")
             return [.symbolIndexLoaded(index)]
