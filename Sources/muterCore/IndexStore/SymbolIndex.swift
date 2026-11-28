@@ -103,6 +103,11 @@ struct SymbolIndex: Equatable {
         definedSymbolsByName[name] ?? []
     }
 
+    /// Where the indexed code defines the symbol.
+    func definition(of symbol: IndexSymbol) -> IndexOccurrence? {
+        definitionsByUSR[symbol.usr]
+    }
+
     /// The type that the symbol is a member of, such as `Point` for `Point.<`, when the indexed
     /// code defines the symbol. A free function has none.
     func parentType(of symbol: IndexSymbol) -> IndexSymbol? {

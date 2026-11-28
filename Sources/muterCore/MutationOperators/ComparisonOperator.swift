@@ -1,3 +1,7 @@
+import Foundation
+import SwiftParser
+import SwiftSyntax
+
 /// What the index store tells about the type of a comparison, such as `<` for `Int`: whether the
 /// type also has another comparison operator. A mutant with an operator that the type does not
 /// have does not compile, and all mutants build together.
@@ -40,6 +44,7 @@ enum ComparisonOperator {
         }
         let definesReplacement = index.definedSymbols(named: "\(replacement)(_:_:)").contains {
             index.signature(of: $0).flatMap(operandsAndResult(of:)) == operands
+                && index.definition(of: $0).map(isVisibleOutsideItsFile) == true
         }
         if definesReplacement {
             return true
@@ -58,6 +63,35 @@ enum ComparisonOperator {
         }
 
         return index.defines(usr: type.usr) ? false : nil
+    }
+
+    /// Whether code in other files can use the declaration. The index has no access levels, so
+    /// Muter reads the declaration: a `private` or `fileprivate` one, or one in such a type or
+    /// extension, does not count.
+    private static func isVisibleOutsideItsFile(_ definition: IndexOccurrence) -> Bool {
+        guard let source = try? String(contentsOfFile: definition.filePath, encoding: .utf8) else {
+            return false
+        }
+
+        let file = Parser.parse(source: source)
+        let converter = SourceLocationConverter(fileName: definition.filePath, tree: file)
+        let name = file.tokens(viewMode: .sourceAccurate).first {
+            let location = $0.startLocation(converter: converter)
+            return location.line == definition.line && location.column == definition.column
+        }
+        guard let name else {
+            return false
+        }
+
+        var node: Syntax? = Syntax(name)
+        while let current = node {
+            if let modifiers = current.asProtocol(WithModifiersSyntax.self)?.modifiers,
+               modifiers.contains(where: { [.keyword(.private), .keyword(.fileprivate)].contains($0.name.tokenKind) }) {
+                return false
+            }
+            node = current.parent
+        }
+        return true
     }
 
     /// The part of the signature after the name: `(Fixture.Point, Fixture.Point) -> Swift.Bool`,
