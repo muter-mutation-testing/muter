@@ -68,6 +68,19 @@ The Remove Side Effects operator will remove code it determines is causing a sid
 
 The purpose of this operator is to highlight how your tests respond to the absence of expected side effects.
 
+### With type information
+
+When Muter has an [index store](../README.md#type-information), it matches a call by the function that the call calls, not by the text of the line:
+
+* `printer.send(job)` and `document.exitFullScreen()` are removed. Without the index, their text contains `print` and `exit`, so they stay.
+* A call to a free function named `print`, `exit`, `fatalError`, `preconditionFailure` or `abort` stays. A method with such a name, such as `document.print()`, is removed.
+* A call to a function that returns `Never` stays. Without it, a `guard` body falls through, which does not compile.
+* A call on a `DispatchSemaphore`, `NSLock`, `NSRecursiveLock`, `NSCondition`, `NSConditionLock` or `NSLocking` value stays, wherever the value comes from. Without the index, Muter finds only the properties that the same file creates, and it still does with the index.
+* A name in `excludeCalls` matches the name of the called function, so `log` does not match `catalog()`. A name with a `.`, such as `Logger.log`, matches the text of the call.
+* These rules apply to each call in the line. `consume(log())` stays when `log` is in `excludeCalls`, and `queue.async { semaphore.signal() }` stays.
+
+When the index has no symbol for a call, the text rules apply.
+
 ### Mutating an explicitly discarded return result
 
 ```swift

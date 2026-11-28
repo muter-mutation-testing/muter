@@ -11,13 +11,28 @@ enum RemoveSideEffectsOperator {
             "NSConditionLock",
         ]
 
-        private lazy var untestedFunctionNames: [String] = [
+        /// The index store names the type of a lock that a method is called on. `NSLock` and
+        /// `NSLocking` are among them: without the index, Muter cannot tell such a property from
+        /// others.
+        private let indexedConcurrencyTypes: Set = [
+            "DispatchSemaphore",
+            "NSLock",
+            "NSLocking",
+            "NSRecursiveLock",
+            "NSCondition",
+            "NSConditionLock",
+        ]
+
+        private static let systemUntestedFunctionNames = [
             "print",
             "fatalError",
             "preconditionFailure",
             "exit",
             "abort",
-        ] + (configuration?.excludeCallList ?? [])
+        ]
+
+        private lazy var untestedFunctionNames: [String] = Self.systemUntestedFunctionNames
+            + (configuration?.excludeCallList ?? [])
 
         convenience init(
             configuration: MuterConfiguration? = nil,
@@ -171,6 +186,14 @@ enum RemoveSideEffectsOperator {
         }
 
         private func concurrencyStatements(_ node: Syntax) -> Bool {
+            // The index adds the locks that the file does not create, also in a call inside the
+            // call, such as `queue.async { semaphore.signal() }`. A lock that the file creates still
+            // counts when the index names another type, such as a protocol.
+            let lockCalls = node.descendants(FunctionCallExprSyntax.self).compactMap { indexedCall(Syntax($0)) }
+            if lockCalls.contains(where: { $0.receiverTypes.contains(where: indexedConcurrencyTypes.contains) }) {
+                return true
+            }
+
             guard let functionCallSyntax = node.as(FunctionCallExprSyntax.self),
                   let calledExpression = functionCallSyntax.calledExpression.as(MemberAccessExprSyntax.self),
                   let variableName = calledExpression.base?.description.trimmed
@@ -181,8 +204,75 @@ enum RemoveSideEffectsOperator {
             return concurrencyPropertiesInFile.contains(variableName)
         }
 
+        /// Whether the call, or a call inside it, such as `log()` in `consume(log())`, is one that
+        /// Muter does not remove.
         private func untestedFunctionCallStatements(_ node: Syntax) -> Bool {
-            untestedFunctionNames.contains { name in node.description.contains(name) }
+            guard symbolIndex != nil else {
+                return untestedFunctionNames.contains { name in node.description.contains(name) }
+            }
+
+            let calls = node.descendants(FunctionCallExprSyntax.self).map(Syntax.init)
+            return calls.contains { call in
+                if let indexed = indexedCall(call) {
+                    return isUntested(indexed, node: call)
+                }
+                return untestedFunctionNames.contains { name in call.description.contains(name) }
+            }
+        }
+
+        /// With the index, a call is matched by the function it calls, not by its text. The text
+        /// of `printer.send(job)` contains `print`, but the call does not call `print`.
+        private func isUntested(_ call: IndexedCall, node: Syntax) -> Bool {
+            let name = call.symbol.name.prefix { $0 != "(" }
+            // A project function that never returns, such as one that wraps `fatalError`. Without
+            // it, a `guard` body falls through, which does not compile.
+            if symbolIndex?.signature(of: call.symbol)?.hasSuffix("-> Swift.Never") == true {
+                return true
+            }
+
+            // `print` and the others are free functions, from the system or from a project that
+            // replaces one. A method with such a name, such as `document.print()`, is mutated,
+            // wherever its type is defined.
+            if call.symbol.kind == .function, Self.systemUntestedFunctionNames.contains(String(name)) {
+                return true
+            }
+
+            // The `excludeCalls` names match the called function. A name with a `.`, such as
+            // `Logger.log`, matches the text of the call, as without the index.
+            return (configuration?.excludeCallList ?? []).contains { excluded in
+                excluded.contains(".") ? node.description.contains(excluded) : excluded == name
+            }
+        }
+
+        /// The function that a call calls, from the index store, and the types of the value it is
+        /// called on. It is `nil` without an index, or when the index has no symbol for the call.
+        private func indexedCall(_ node: Syntax) -> IndexedCall? {
+            guard symbolIndex != nil,
+                  let call = node.as(FunctionCallExprSyntax.self),
+                  let name = calledName(call.calledExpression),
+                  let occurrence = referencedOccurrence(at: name)
+            else {
+                return nil
+            }
+
+            return IndexedCall(
+                symbol: occurrence.symbol,
+                receiverTypes: occurrence.relations.filter { $0.roles.contains(.receivedBy) }.map(\.symbol.name)
+            )
+        }
+
+        /// The name token of the called function: `wait` in `self.semaphore.wait()`.
+        private func calledName(_ expression: ExprSyntax) -> TokenSyntax? {
+            if let reference = expression.as(DeclReferenceExprSyntax.self) {
+                return reference.baseName
+            }
+            if let member = expression.as(MemberAccessExprSyntax.self) {
+                return member.declName.baseName
+            }
+            if let generic = expression.as(GenericSpecializationExprSyntax.self) {
+                return calledName(generic.expression)
+            }
+            return nil
         }
 
         // This is to avoid false positives for code block items such as do statement
@@ -225,6 +315,11 @@ enum RemoveSideEffectsOperator {
             patternSyntax.pattern.description.trimmed
         }
     }
+}
+
+private struct IndexedCall {
+    let symbol: IndexSymbol
+    let receiverTypes: [String]
 }
 
 private extension CodeBlockItemListSyntax {

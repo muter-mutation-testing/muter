@@ -51,6 +51,9 @@ struct IndexRoles: OptionSet, Hashable {
     static let implicit = IndexRoles(rawValue: 1 << 8)
     static let childOf = IndexRoles(rawValue: 1 << 9)
     static let baseOf = IndexRoles(rawValue: 1 << 10)
+    /// The related symbol is the type of the value that a method is called on, such as
+    /// `DispatchSemaphore` for `semaphore.wait()`.
+    static let receivedBy = IndexRoles(rawValue: 1 << 12)
     static let calledBy = IndexRoles(rawValue: 1 << 13)
     static let extendedBy = IndexRoles(rawValue: 1 << 14)
     static let containedBy = IndexRoles(rawValue: 1 << 16)

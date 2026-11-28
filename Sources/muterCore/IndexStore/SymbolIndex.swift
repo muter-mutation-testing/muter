@@ -66,9 +66,14 @@ struct SymbolIndex: Equatable {
     /// call resolves to. Implicit occurrences, which the compiler adds for code that is not written,
     /// such as a synthesized initializer at a type's name, are left out.
     func referencedSymbol(inFile filePath: String, line: Int, column: Int) -> IndexSymbol? {
+        referencedOccurrence(inFile: filePath, line: line, column: column)?.symbol
+    }
+
+    /// The occurrence of the symbol that the code at this position uses, with its relations, such
+    /// as the type of the value that a method is called on.
+    func referencedOccurrence(inFile filePath: String, line: Int, column: Int) -> IndexOccurrence? {
         occurrences(inFile: filePath, line: line, column: column)
-            .first { $0.roles.contains(.reference) && !$0.roles.contains(.implicit) }?
-            .symbol
+            .first { $0.roles.contains(.reference) && !$0.roles.contains(.implicit) }
     }
 
     /// The symbol that the code at this position defines, such as a function whose name starts here.
@@ -92,6 +97,12 @@ struct SymbolIndex: Equatable {
     /// `+(_:_:)`.
     static func referencedUSRs(in occurrences: [IndexOccurrence], named names: Set<String>) -> [String] {
         Array(Set(occurrences.filter { $0.roles.contains(.reference) && names.contains($0.symbol.name) }.map(\.symbol.usr)))
+    }
+
+    /// The USRs of the Swift functions, methods and operators that the indexed code defines or
+    /// calls, also the ones from other modules and other files.
+    static func swiftFunctionUSRs(in occurrences: [IndexOccurrence]) -> [String] {
+        Array(Set(occurrences.filter { $0.symbol.kind.isFunction && $0.symbol.usr.hasPrefix("s:") }.map(\.symbol.usr)))
     }
 
     /// Whether the indexed code makes the type conform to the protocol. Conformances of system
