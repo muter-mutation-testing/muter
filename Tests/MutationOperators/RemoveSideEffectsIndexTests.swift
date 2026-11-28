@@ -45,6 +45,7 @@ final class RemoveSideEffectsIndexTests: XCTestCase {
             catalog() // mutate: the text has log, which excludeCalls names
             anyLock.lock() // keep: a lock behind a protocol
             consume(log()) // keep: log, in excludeCalls, is inside
+            DispatchQueue.main.async { self.lock.unlock() } // keep: a lock call inside
         }
 
         func check(_ value: Int) {

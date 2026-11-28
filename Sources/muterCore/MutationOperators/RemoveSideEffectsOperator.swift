@@ -186,9 +186,11 @@ enum RemoveSideEffectsOperator {
         }
 
         private func concurrencyStatements(_ node: Syntax) -> Bool {
-            // The index adds the locks that the file does not create. A lock that the file creates
-            // still counts when the index names another type, such as a protocol.
-            if let call = indexedCall(node), call.receiverTypes.contains(where: indexedConcurrencyTypes.contains) {
+            // The index adds the locks that the file does not create, also in a call inside the
+            // call, such as `queue.async { semaphore.signal() }`. A lock that the file creates still
+            // counts when the index names another type, such as a protocol.
+            let lockCalls = node.descendants(FunctionCallExprSyntax.self).compactMap { indexedCall(Syntax($0)) }
+            if lockCalls.contains(where: { $0.receiverTypes.contains(where: indexedConcurrencyTypes.contains) }) {
                 return true
             }
 
