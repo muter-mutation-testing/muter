@@ -48,6 +48,7 @@ enum ROROperator {
                 replacement,
                 symbol: symbol,
                 operator: node.operator.text,
+                inFile: sourceCodeInfo.path,
                 index: symbolIndex
             ) != false
         }

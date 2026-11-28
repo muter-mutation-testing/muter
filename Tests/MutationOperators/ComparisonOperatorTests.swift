@@ -132,7 +132,7 @@ final class ComparisonOperatorTests: XCTestCase {
         results.append(e < e) // ror cbr: Score is Comparable
         results.append(e < a) // none: Score has no >= or <= with an Int
         results.append(g < g) // cbr: Mixed has a free <=, but no >=
-        results.append(h < h) // none: the <= of Hidden is fileprivate
+        results.append(h < h) // cbr: the fileprivate <= of Hidden is in this file
         return results
     }
     """
@@ -209,6 +209,21 @@ final class ComparisonOperatorTests: XCTestCase {
 
             XCTAssertEqual(try compilerErrors(mutatedFile), "", "\(id.rawValue)\n\(rewritten)")
         }
+    }
+
+    /// A package can extend a type of the system with an operator. Its module is the package, so
+    /// the operator does not count as one of the system.
+    func test_moduleOfASignature() {
+        XCTAssertEqual(SymbolIndex.module(of: "static Swift.Int.< infix(Swift.Int, Swift.Int) -> Swift.Bool"), "Swift")
+        XCTAssertEqual(SymbolIndex.module(of: "Swift.< infix<A, B>((A, B), (A, B)) -> Swift.Bool"), "Swift")
+        XCTAssertEqual(
+            SymbolIndex.module(of: "static (extension in Swift):Swift.Comparable<A>.>= infix(A, A) -> Swift.Bool"),
+            "Swift"
+        )
+        XCTAssertEqual(
+            SymbolIndex.module(of: "static (extension in Pkg):Swift.Int.< infix(Swift.Int, Swift.String) -> Swift.Bool"),
+            "Pkg"
+        )
     }
 
     // MARK: - Helpers

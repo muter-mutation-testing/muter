@@ -16,10 +16,10 @@ enum ComparisonOperator {
     private static let equatable = "s:SQ"
     private static let hashable = "s:SH"
 
-    /// Whether the type of the comparison `symbol` also has `replacement`:
-    /// - `true` when the operator comes from `Comparable` or `Equatable`, or from a type of the
-    ///   system, or when the project type conforms to the protocol that gives `replacement`, or
-    ///   defines it.
+    /// Whether the type of the comparison `symbol`, in the file `filePath`, also has `replacement`:
+    /// - `true` when the operator comes from a module of the system, or when the project type
+    ///   conforms to the protocol that gives `replacement`, or defines a `replacement` that the
+    ///   comparison can use.
     /// - `false` when the indexed code defines the operator and its type, and the type has no
     ///   `replacement`.
     /// - `nil` when the index cannot tell, such as for an operator of a package.
@@ -27,14 +27,17 @@ enum ComparisonOperator {
         _ replacement: String,
         symbol: IndexSymbol,
         operator: String,
+        inFile filePath: String,
         index: SymbolIndex
     ) -> Bool? {
         guard let signature = index.signature(of: symbol) else {
             return nil
         }
 
+        // A package can extend `Int` with an operator, which then reads
+        // `static (extension in Pkg):Swift.Int.< infix(...)`: its module is `Pkg`.
         guard index.defines(symbol) else {
-            return isFromTheSystem(signature) ? true : nil
+            return systemModules.contains(SymbolIndex.module(of: signature)) ? true : nil
         }
 
         // The project's `>=` takes the same operands and gives the same result, as a member of
@@ -42,9 +45,14 @@ enum ComparisonOperator {
         guard let operands = operandsAndResult(of: signature) else {
             return nil
         }
-        let definesReplacement = index.definedSymbols(named: "\(replacement)(_:_:)").contains {
-            index.signature(of: $0).flatMap(operandsAndResult(of:)) == operands
-                && index.definition(of: $0).map(isVisibleOutsideItsFile) == true
+        let definesReplacement = index.definedSymbols(named: "\(replacement)(_:_:)").contains { candidate in
+            guard let candidateSignature = index.signature(of: candidate),
+                  operandsAndResult(of: candidateSignature) == operands,
+                  let definition = index.definition(of: candidate)
+            else {
+                return false
+            }
+            return isVisible(definition, signature: candidateSignature, fromFile: filePath, index: index)
         }
         if definesReplacement {
             return true
@@ -65,39 +73,17 @@ enum ComparisonOperator {
         return index.defines(usr: type.usr) ? false : nil
     }
 
-    /// Whether code in other files can use the declaration. The index has no access levels, so
-    /// Muter reads the declaration: a `private` or `fileprivate` one, or one in such a type or
-    /// extension, does not count.
-    private static func isVisibleOutsideItsFile(_ definition: IndexOccurrence) -> Bool {
-        guard let source = try? String(contentsOfFile: definition.filePath, encoding: .utf8) else {
-            return false
-        }
-
-        let file = Parser.parse(source: source)
-        let converter = SourceLocationConverter(fileName: definition.filePath, tree: file)
-        let name = file.tokens(viewMode: .sourceAccurate).first {
-            let location = $0.startLocation(converter: converter)
-            return location.line == definition.line && location.column == definition.column
-        }
-        guard let name else {
-            return false
-        }
-
-        var node: Syntax? = Syntax(name)
-        while let current = node {
-            if let modifiers = current.asProtocol(WithModifiersSyntax.self)?.modifiers,
-               modifiers.contains(where: { [.keyword(.private), .keyword(.fileprivate)].contains($0.name.tokenKind) }) {
-                return false
-            }
-            node = current.parent
-        }
-        return true
-    }
+    // MARK: - Signatures
 
     /// The part of the signature after the name: `(Fixture.Point, Fixture.Point) -> Swift.Bool`,
-    /// with a generic clause first, if there is one.
+    /// with a generic clause first, if there is one. A `private` or `fileprivate` operator reads
+    /// `static Fixture.Point.(<= infix in _E47...)(Fixture.Point, Fixture.Point) -> Swift.Bool`.
     private static func operandsAndResult(of signature: String) -> Substring? {
-        signature.range(of: " infix").map { signature[$0.upperBound...] }
+        if let discriminator = signature.range(of: " infix in "),
+           let close = signature[discriminator.upperBound...].firstIndex(of: ")") {
+            return signature[signature.index(after: close)...]
+        }
+        return signature.range(of: " infix").map { signature[$0.upperBound...] }
     }
 
     /// Whether the two operands, such as `(Fixture.Point, Fixture.Point)`, both have the type
@@ -134,22 +120,101 @@ enum ComparisonOperator {
         return types.count == 1 ? types.first : nil
     }
 
-    /// `static Swift.Int.< infix(...)`, `static Swift.Comparable.<= infix(A, A)`,
-    /// `static (extension in Swift):Swift.Comparable<...>.>= infix(A, A)`, `Swift.< infix((A, B), ...)`
-    /// or `static Foundation.Date.< infix(...)`.
-    private static func isFromTheSystem(_ signature: String) -> Bool {
-        var rest = Substring(signature)
-        if rest.hasPrefix("static ") {
-            rest = rest.dropFirst("static ".count)
+    // MARK: - Access
+
+    /// Where code can use a declaration: the narrowest access level of the declaration and of the
+    /// types and extensions around it.
+    private enum Reach: Int, Comparable {
+        /// A `private` member. Only its type can use it, and Muter does not check that.
+        case nowhere
+        case file
+        case module
+        case everywhere
+
+        static func < (lhs: Reach, rhs: Reach) -> Bool {
+            lhs.rawValue < rhs.rawValue
         }
-        if rest.hasPrefix("(extension in "), let colon = rest.firstIndex(of: ":") {
-            rest = rest[rest.index(after: colon)...]
-        }
-        if rest.hasPrefix("Swift.Comparable") || rest.hasPrefix("Swift.Equatable") {
+    }
+
+    /// Whether the comparison in `filePath` can use the declaration. The index has no access
+    /// levels, so Muter reads the declaration.
+    private static func isVisible(
+        _ definition: IndexOccurrence,
+        signature: String,
+        fromFile filePath: String,
+        index: SymbolIndex
+    ) -> Bool {
+        switch reach(of: definition) {
+        case .everywhere:
             return true
+        case .module:
+            return index.moduleName(ofFile: filePath) == SymbolIndex.module(of: signature)
+        case .file:
+            return index.isSameFile(definition.filePath, filePath)
+        case .nowhere, nil:
+            return false
+        }
+    }
+
+    private static func reach(of definition: IndexOccurrence) -> Reach? {
+        guard let source = try? String(contentsOfFile: definition.filePath, encoding: .utf8) else {
+            return nil
         }
 
-        let module = rest.prefix { $0 != "." }
-        return systemModules.contains(String(module))
+        let file = Parser.parse(source: source)
+        let converter = SourceLocationConverter(fileName: definition.filePath, tree: file)
+        let name = file.tokens(viewMode: .sourceAccurate).first {
+            let location = $0.startLocation(converter: converter)
+            return location.line == definition.line && location.column == definition.column
+        }
+        guard let name else {
+            return nil
+        }
+
+        var reach: Reach?
+        var node = name.parent
+        while let current = node {
+            if current.is(DeclSyntax.self), let declaration = current.asProtocol(WithModifiersSyntax.self) {
+                // An extension without a modifier does not limit its members. A type or a function
+                // without one is internal.
+                let ownReach = Self.reach(of: declaration.modifiers, isMember: current.isInsideADeclGroup)
+                    ?? (current.is(ExtensionDeclSyntax.self) ? .everywhere : .module)
+                reach = min(reach ?? .everywhere, ownReach)
+            }
+            node = current.parent
+        }
+        return reach
+    }
+
+    private static func reach(of modifiers: DeclModifierListSyntax, isMember: Bool) -> Reach? {
+        for modifier in modifiers {
+            switch modifier.name.tokenKind {
+            case .keyword(.open), .keyword(.public):
+                return .everywhere
+            case .keyword(.package), .keyword(.internal):
+                return .module
+            case .keyword(.fileprivate):
+                return .file
+            case .keyword(.private):
+                return isMember ? .nowhere : .file
+            default:
+                continue
+            }
+        }
+        return nil
+    }
+}
+
+private extension Syntax {
+    /// Whether the node is a member of a type or an extension.
+    var isInsideADeclGroup: Bool {
+        var node = parent
+        while let current = node {
+            if current.isProtocol(DeclGroupSyntax.self) {
+                return true
+            }
+            node = current.parent
+        }
+        return false
     }
 }

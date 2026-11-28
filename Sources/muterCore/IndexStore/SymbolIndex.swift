@@ -20,6 +20,8 @@ struct SymbolIndex: Equatable {
     private let definitionsByUSR: [String: IndexOccurrence]
     /// The symbols that the indexed code defines, by name, such as `>=(_:_:)`.
     private let definedSymbolsByName: [String: Set<IndexSymbol>]
+    /// The module of each indexed file, from the signatures of the functions that it defines.
+    private let modulesByFile: [String: String]
     /// The signatures with types of some symbols, by USR, such as
     /// `static Swift.Int.+ infix(Swift.Int, Swift.Int) -> Swift.Int`.
     private let signaturesByUSR: [String: String]
@@ -37,6 +39,17 @@ struct SymbolIndex: Equatable {
             uniquingKeysWith: { first, _ in first }
         )
         definedSymbolsByName = Dictionary(grouping: definitions.map(\.symbol), by: \.name).mapValues(Set.init)
+        // The first function with a signature in each file gives the module.
+        var modulesByPath: [String: String] = [:]
+        for definition in definitions where !definition.roles.contains(.implicit) {
+            if modulesByPath[definition.filePath] == nil, let signature = signatures[definition.symbol.usr] {
+                modulesByPath[definition.filePath] = Self.module(of: signature)
+            }
+        }
+        modulesByFile = Dictionary(
+            modulesByPath.map { (Self.normalized($0.key), $0.value) },
+            uniquingKeysWith: { first, _ in first }
+        )
         // Few files, many occurrences: each path resolves once.
         var normalizedPaths: [String: String] = [:]
         occurrencesByPosition = Dictionary(grouping: occurrences) { occurrence in
@@ -119,6 +132,31 @@ struct SymbolIndex: Equatable {
     /// Whether the indexed code defines a symbol with this USR.
     func defines(usr: String) -> Bool {
         definedUSRs.contains(usr)
+    }
+
+    /// The module of the file, when the file defines a function that has a signature.
+    func moduleName(ofFile filePath: String) -> String? {
+        modulesByFile[Self.normalized(filePath)]
+    }
+
+    /// Whether two paths name the same file, after symbolic links resolve.
+    func isSameFile(_ first: String, _ second: String) -> Bool {
+        Self.normalized(first) == Self.normalized(second)
+    }
+
+    /// The module that declares the symbol: `Swift` for `static Swift.Int.< infix(...)` and for
+    /// `static (extension in Swift):Swift.Comparable<...>.>= infix(A, A)`, and `Pkg` for
+    /// `static (extension in Pkg):Swift.Int.< infix(...)`.
+    static func module(of signature: String) -> String {
+        var rest = Substring(signature)
+        if rest.hasPrefix("static ") {
+            rest = rest.dropFirst("static ".count)
+        }
+        let extensionPrefix = "(extension in "
+        if rest.hasPrefix(extensionPrefix), let close = rest.firstIndex(of: ")") {
+            return String(rest[rest.index(rest.startIndex, offsetBy: extensionPrefix.count) ..< close])
+        }
+        return String(rest.prefix { $0 != "." })
     }
 
     /// The signature with types of the symbol, when Muter demangled it while it loaded the index.
