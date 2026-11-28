@@ -38,27 +38,16 @@ class CopyProjectToTempDirectory: MutationStep {
             // The project is live while it is copied: build tools create and
             // delete lock and temporary files at any moment, and one vanishing
             // mid-copy used to abort the whole run. The filtered copy skips
-            // build artifacts, and the tolerance covers any file that still
-            // vanishes. The shared file manager's delegate is restored afterwards.
-            var manager = fileManager
-            let previousDelegate = manager.delegate
-            let tolerance = VanishedFileTolerance()
-            manager.delegate = tolerance
-            defer { manager.delegate = previousDelegate }
+            // build artifacts, and skips any file that still vanishes.
+            let skippedPaths = try copyProjectFiltered(
+                from: state.projectDirectoryURL,
+                to: state.mutatedProjectDirectoryURL
+            )
 
-            // `delegate` is weak, and `tolerance` isn't used after this, so its lifetime
-            // is extended explicitly to cover the copy.
-            try withExtendedLifetime(tolerance) {
-                try copyProjectFiltered(
-                    from: state.projectDirectoryURL,
-                    to: state.mutatedProjectDirectoryURL
-                )
-            }
-
-            if !tolerance.skippedPaths.isEmpty {
+            if !skippedPaths.isEmpty {
                 notificationCenter.post(
                     name: .projectCopySkippedVanishedFiles,
-                    object: tolerance.skippedPaths
+                    object: skippedPaths
                 )
             }
 
@@ -87,10 +76,13 @@ class CopyProjectToTempDirectory: MutationStep {
     /// `FileSystemManager` protocol does not surface enumerator-based
     /// traversal; the actual create / copy operations still go through
     /// the injected `fileManager` so they remain mockable in tests.
+    ///
+    /// Returns the files that disappeared after the walk listed them. Every other error, a
+    /// permission failure included, still stops the copy.
     private func copyProjectFiltered(
         from source: URL,
         to destination: URL
-    ) throws {
+    ) throws -> [String] {
         try fileManager.createDirectory(
             atPath: destination.path,
             withIntermediateDirectories: true,
@@ -111,6 +103,7 @@ class CopyProjectToTempDirectory: MutationStep {
             )
         }
 
+        var skippedPaths: [String] = []
         let sourceRoot = source.standardizedFileURL.path
         while let url = enumerator.nextObject() as? URL {
             // Drop the entire subtree rooted at any excluded directory.
@@ -140,33 +133,18 @@ class CopyProjectToTempDirectory: MutationStep {
                     attributes: nil
                 )
             } else {
-                try fileManager.copyItem(
-                    atPath: url.path,
-                    toPath: target
-                )
+                do {
+                    try fileManager.copyItem(
+                        atPath: url.path,
+                        toPath: target
+                    )
+                } catch where Self.isNoSuchFile(error) {
+                    skippedPaths.append(url.path)
+                }
             }
         }
-    }
-}
 
-/// Lets a recursive copy continue past files that disappear after the copy has
-/// enumerated them. Every other error, a permission failure included, still
-/// stops the copy.
-final class VanishedFileTolerance: NSObject, FileManagerDelegate {
-    private(set) var skippedPaths: [String] = []
-
-    func fileManager(
-        _ fileManager: FileManager,
-        shouldProceedAfterError error: Error,
-        copyingItemAtPath srcPath: String,
-        toPath dstPath: String
-    ) -> Bool {
-        guard Self.isNoSuchFile(error) else {
-            return false
-        }
-
-        skippedPaths.append(srcPath)
-        return true
+        return skippedPaths
     }
 
     static func isNoSuchFile(_ error: Error) -> Bool {

@@ -132,7 +132,7 @@ public extension XCTestCase {
         #if os(Windows)
         return filePath.path
         #else
-        filePath.withoutScheme()
+        return String(filePath.withoutScheme())
         #endif
     }
 

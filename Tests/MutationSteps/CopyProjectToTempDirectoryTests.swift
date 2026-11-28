@@ -83,58 +83,51 @@ final class CopyProjectToTempDirectoryTests: MuterTestCase {
         )
     }
 
-    func test_copiesWithVanishedFileToleranceAndRestoresTheDelegate() async throws {
-        state.projectDirectoryURL = try makeSourceTree()
-        state.mutatedProjectDirectoryURL = URL(string: "/tmp/projectName")!
-
-        _ = try await sut.run(with: state)
-
-        XCTAssertTrue(fileManager.delegateDuringCopy is VanishedFileTolerance)
-        XCTAssertNil(fileManager.delegate)
-    }
-
-    func test_restoresTheDelegateWhenTheCopyFails() async throws {
-        fileManager.errorToThrow = TestingError.stub
-        state.projectDirectoryURL = URL(string: "/some/projectName")!
-        state.mutatedProjectDirectoryURL = URL(string: "/tmp/projectName")!
-
-        _ = try? await sut.run(with: state)
-
-        XCTAssertNil(fileManager.delegate)
-    }
-
-    func test_vanishedFileToleranceProceedsOnlyPastMissingFiles() {
-        let tolerance = VanishedFileTolerance()
+    func test_copyProceedsOnlyPastMissingFiles() {
         let missing: [Error] = [
-            NSError(domain: NSCocoaErrorDomain, code: NSFileNoSuchFileError),
-            NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError),
+            NSError(domain: NSCocoaErrorDomain, code: CocoaError.fileNoSuchFile.rawValue),
+            NSError(domain: NSCocoaErrorDomain, code: CocoaError.fileReadNoSuchFile.rawValue),
             NSError(domain: NSPOSIXErrorDomain, code: Int(ENOENT)),
             NSError(
                 domain: NSCocoaErrorDomain,
-                code: NSFileWriteUnknownError,
+                code: CocoaError.fileWriteUnknown.rawValue,
                 userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(ENOENT))]
             ),
         ]
         let fatal: [Error] = [
-            NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError),
-            NSError(domain: NSCocoaErrorDomain, code: NSFileWriteOutOfSpaceError),
+            NSError(domain: NSCocoaErrorDomain, code: CocoaError.fileReadNoPermission.rawValue),
+            NSError(domain: NSCocoaErrorDomain, code: CocoaError.fileWriteOutOfSpace.rawValue),
             NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES)),
             TestingError.stub,
         ]
 
         for error in missing {
-            XCTAssertTrue(
-                tolerance.fileManager(.default, shouldProceedAfterError: error, copyingItemAtPath: "/src/x.lock", toPath: "/dst/x.lock"),
-                "should skip \(error)"
-            )
+            XCTAssertTrue(CopyProjectToTempDirectory.isNoSuchFile(error), "should skip \(error)")
         }
         for error in fatal {
-            XCTAssertFalse(
-                tolerance.fileManager(.default, shouldProceedAfterError: error, copyingItemAtPath: "/src/x", toPath: "/dst/x"),
-                "should stop on \(error)"
-            )
+            XCTAssertFalse(CopyProjectToTempDirectory.isNoSuchFile(error), "should stop on \(error)")
         }
-        XCTAssertEqual(tolerance.skippedPaths.count, missing.count)
+    }
+
+    /// The error that Foundation really throws for a missing file, on this system.
+    func test_aMissingFileIsNoSuchFile() {
+        let missing = NSTemporaryDirectory() + "muter-missing-\(UUID().uuidString)"
+
+        XCTAssertThrowsError(try FileManager.default.copyItem(atPath: missing, toPath: missing + "-copy")) {
+            XCTAssertTrue(CopyProjectToTempDirectory.isNoSuchFile($0), "\($0)")
+        }
+    }
+
+    func test_whenAFileCannotBeRead_thenTheCopyStops() async throws {
+        state.projectDirectoryURL = try makeSourceTree()
+        state.mutatedProjectDirectoryURL = URL(string: "/tmp/projectName")!
+        fileManager.copyErrors = ["/Package.swift": NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES))]
+
+        try await assertThrowsMuterError(await sut.run(with: state)) { error in
+            guard case .projectCopyFailed = error else {
+                return XCTFail("Expected projectCopyFailed, got \(error)")
+            }
+        }
     }
 
     func test_whenItsUnableToCopyAProjectIntoATempDirectory() async throws {
@@ -158,7 +151,7 @@ final class CopyProjectToTempDirectoryTests: MuterTestCase {
         // The filtered copy needs a real source tree to walk.
         state.projectDirectoryURL = try makeSourceTree()
         state.mutatedProjectDirectoryURL = URL(string: "/tmp/projectName")!
-        fileManager.pathsVanishingDuringCopy = ["/some/projectName/.build/a.lock", "/some/projectName/.build/b.lock"]
+        fileManager.copyErrors = ["/Package.swift": NSError(domain: NSPOSIXErrorDomain, code: Int(ENOENT))]
         var reported: [String]?
         let token = notificationCenter.addObserver(
             forName: .projectCopySkippedVanishedFiles, object: nil, queue: nil
@@ -167,7 +160,9 @@ final class CopyProjectToTempDirectoryTests: MuterTestCase {
 
         _ = try await sut.run(with: state)
 
-        XCTAssertEqual(reported, ["/some/projectName/.build/a.lock", "/some/projectName/.build/b.lock"])
+        XCTAssertEqual(reported?.count, 1)
+        XCTAssertEqual(reported?.first?.hasSuffix("/Package.swift"), true)
+        XCTAssertTrue(fileManager.copyPaths.contains { $0.source.hasSuffix("/Sources/main.swift") })
     }
 
     func test_whenNoFileVanishes_thenNothingIsReported() async throws {

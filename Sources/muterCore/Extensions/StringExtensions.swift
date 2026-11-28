@@ -6,10 +6,10 @@ extension String {
     }
 
     private var pathSeparator: String {
-        #if os(macOS)
-        "/"
-        #else
+        #if os(Windows)
         "\\"
+        #else
+        "/"
         #endif
     }
 
