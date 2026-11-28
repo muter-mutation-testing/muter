@@ -11,7 +11,7 @@ public struct Operator: AsyncParsableCommand {
 
     @Argument(
         help: """
-            Avaiable operators are: \(MutationOperator.Id.description)
+            Available operators are: \(MutationOperator.Id.description)
             For all operators use: \("all".italic)
         """
     )
@@ -32,7 +32,7 @@ public struct Operator: AsyncParsableCommand {
     }
 }
 
-private extension MutationOperator.Id {
+extension MutationOperator.Id {
     var documentation: String {
         switch self {
         case .logicalOperator:
@@ -396,7 +396,7 @@ private extension MutationOperator.Id {
             The purpose of this operator is to highlight how your tests respond to changes in logic.
             A well-engineered test suite will be able to fail clearly in response to different logical constraints.
 
-            \("Mutation a ternary expression".bold)
+            \("Mutating a ternary expression".bold)
 
             \(
                 """

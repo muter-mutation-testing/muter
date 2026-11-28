@@ -120,7 +120,7 @@ The swap ternary operator will swap ternary operators in your code based on this
 The purpose of this operator is to highlight how your tests respond to changes in logic.
 A well-engineered test suite will be able to fail clearly in response to different logical constraints.
 
-Mutation a ternary expression
+Mutating a ternary expression
 
 func stringify(_ a: Bool -> String {
     return a ? "true" : "false"
