@@ -190,6 +190,7 @@ final class XcodeBuildCoverageTests: MuterTestCase {
         XCTAssertNotEqual(process.executableURL?.path, "/usr/bin/xcode-select")
     }
 
+    #if !os(Linux)
     func test_functionCoverage() throws {
         process.stdoutToBeReturned = "BUILD_DIR = /build/directory"
         process.stdoutToBeReturned = "/path/to/testExecutable.xctest"
@@ -212,6 +213,7 @@ final class XcodeBuildCoverageTests: MuterTestCase {
             ]
         )
     }
+    #endif
 }
 
 let coverageData =
