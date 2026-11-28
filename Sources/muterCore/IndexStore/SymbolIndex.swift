@@ -99,9 +99,10 @@ struct SymbolIndex: Equatable {
         Array(Set(occurrences.filter { $0.roles.contains(.reference) && names.contains($0.symbol.name) }.map(\.symbol.usr)))
     }
 
-    /// The USRs of the functions and methods that the indexed code defines.
-    static func definedFunctionUSRs(in occurrences: [IndexOccurrence]) -> [String] {
-        Array(Set(occurrences.filter { $0.roles.contains(.definition) && $0.symbol.kind.isFunction }.map(\.symbol.usr)))
+    /// The USRs of the Swift functions, methods and operators that the indexed code defines or
+    /// calls, also the ones from other modules and other files.
+    static func swiftFunctionUSRs(in occurrences: [IndexOccurrence]) -> [String] {
+        Array(Set(occurrences.filter { $0.symbol.kind.isFunction && $0.symbol.usr.hasPrefix("s:") }.map(\.symbol.usr)))
     }
 
     /// Whether the indexed code makes the type conform to the protocol. Conformances of system

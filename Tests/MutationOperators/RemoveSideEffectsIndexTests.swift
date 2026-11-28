@@ -87,7 +87,7 @@ final class RemoveSideEffectsIndexTests: XCTestCase {
         let occurrences = try IndexStore(path: store.path, library: library).occurrences(inFilesUnder: directory.path)
         index = SymbolIndex(
             occurrences: occurrences,
-            signatures: SwiftDemangler(toolchain: toolchain).demangle(SymbolIndex.definedFunctionUSRs(in: occurrences))
+            signatures: SwiftDemangler(toolchain: toolchain).demangle(SymbolIndex.swiftFunctionUSRs(in: occurrences))
         )
     }
 
