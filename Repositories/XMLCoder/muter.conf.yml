@@ -1,0 +1,29 @@
+# The project has more than 200 mutants. The exclude list keeps about 60 of them, so the run stays short.
+#
+# XMLEncoder.swift must stay in the list: its SwapRangeOperator mutants do not compile.
+#
+# `testErrorContextFirstLine` and `URLBoxTests.testInvalidValues` fail on Linux without a mutant.
+#
+# No mutant in the list loops forever. The time limit is high so that a slow machine does not change a result.
+arguments:
+- test
+- --skip
+- testErrorContextFirstLine
+- --skip
+- URLBoxTests.testInvalidValues
+executable: /usr/bin/swift
+exclude:
+- Package.swift
+- XMLEncoder.swift
+- XMLCoderElement.swift
+- XMLStackParser.swift
+- XMLDecoder.swift
+- XMLDecoderImplementation.swift
+- XMLKeyedDecodingContainer.swift
+- SingleValueEncodingContainer.swift
+- XMLChoiceEncodingContainer.swift
+- XMLKeyedEncodingContainer.swift
+- XMLUnkeyedEncodingContainer.swift
+excludeCalls: []
+mutationTestTimeout: 120
+mutationTestWorkers: 4

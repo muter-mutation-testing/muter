@@ -1,0 +1,81 @@
+{
+  "fileReports" : [
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 12,
+              "line" : 11
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "block()",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "passed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 12,
+              "line" : 17
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "block()",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "passed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 12,
+              "line" : 23
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "block()",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "passed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 12,
+              "line" : 29
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "block()",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "passed"
+        }
+      ],
+      "fileName" : "main.swift",
+      "mutationScore" : 0
+    }
+  ],
+  "globalMutationScore" : 0,
+  "numberOfIgnoredMutants" : 0,
+  "numberOfKilledMutants" : 0,
+  "operatorReports" : [
+    {
+      "mutationOperator" : "RemoveSideEffects",
+      "numberOfKilledMutants" : 0,
+      "numberOfMutants" : 4
+    }
+  ],
+  "totalAppliedMutationOperators" : 4
+}
