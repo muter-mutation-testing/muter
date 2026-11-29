@@ -197,6 +197,28 @@ final class MutationTestingDelegateTests: MuterTestCase {
         XCTAssertTrue(result.testLog.contains("doesn't exist"), result.testLog)
     }
 
+    /// When a test process crashes on Linux, SwiftPM writes its error message into the memory dump of
+    /// the backtrace, between the two bytes of a `·`. The log is then not valid UTF-8.
+    func test_whenTestLogIsNotValidUTF8_thenReadsTheLog() async throws {
+        current.process = MuterProcessFactory.makeProcess
+        let currentDirectoryPath = FileManager.default.currentDirectoryPath
+        FileManager.default.changeCurrentDirectoryPath(outputFolder)
+        defer { FileManager.default.changeCurrentDirectoryPath(currentDirectoryPath) }
+
+        let configuration = MuterConfiguration(
+            executable: "/bin/sh",
+            arguments: ["-c", #"printf '\302\267\302error: Process exited with unexpected signal code 5\267'; exit 1"#]
+        )
+
+        let result = await sut.benchmarkTests(
+            using: configuration,
+            savingResultsIntoFileNamed: "logFileName"
+        )
+
+        XCTAssertEqual(result.outcome, .runtimeError)
+        XCTAssertEqual(result.testLog, "·\u{FFFD}error: Process exited with unexpected signal code 5\u{FFFD}")
+    }
+
     func test_whenConfigurationHasNoTimeOut_thenRunTestsWithoutTimeOut() async throws {
         let configuration = MuterConfiguration(
             executable: "/tmp/swift",
