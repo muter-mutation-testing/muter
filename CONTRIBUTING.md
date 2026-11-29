@@ -90,6 +90,8 @@ Run the regression tests with:
 
 The regression tests run Muter on three real projects (BonMot, FFCParserCombinator and ProjectWithConcurrency) and compare each report with a snapshot.
 
+On Linux, they run Muter on three SwiftPM projects (NonEmpty, XMLCoder and ProjectWithConcurrency), which have their own snapshots. The name of a Linux snapshot ends with `-linux`. The acceptance tests need Xcode, so they run only on macOS.
+
 The three projects run at the same time. Each one writes its Muter output to a `.log` file in `RegressionTests/samples`.
 
 To run the regression and the acceptance tests at the same time, use:
