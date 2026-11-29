@@ -190,3 +190,67 @@ for page in 1..<pageCount {
     load(page)
 }
 
+
+
+Arithmetic Operator Replacement
+
+The arithmetic operator replacement operator will change arithmetic operators in your code based on this table:
+
++-------------------+------------------+
+| Original Operator | Changed Operator |
++-------------------+------------------+
+|    +   and  +=    |   -   and  -=    |
+|    -   and  -=    |   +   and  +=    |
+|    *   and  *=    |   /   and  /=    |
+|    /   and  /=    |   *   and  *=    |
++-------------------+------------------+
+
+The purpose of this operator is to find calculations that the tests do not check.
+It uses the type information of the index store, so it changes an operator only when it is the arithmetic of a number type, such as Int or Double, and the type also has the new operator.
+It leaves alone String concatenation, operators of other types, and code that Muter has no index for.
+For an integer type, one operand must be a value that is known only at run time, such as a parameter or a property, because the compiler rejects an overflow or a division by zero that it can compute at build time.
+
+Mutating a calculation
+
+func total(price: Int, shipping: Int) -> Int {
+    price + shipping
+}
+
+becomes
+
+func total(price: Int, shipping: Int) -> Int {
+    price - shipping
+}
+
+
+
+Conditional Boundary Replacement
+
+The conditional boundary replacement operator will move the boundary of comparisons in your code based on this table:
+
++-------------------+------------------+
+| Original Operator | Changed Operator |
++-------------------+------------------+
+|         <         |        <=        |
+|         <=        |        <         |
+|         >         |        >=        |
+|         >=        |        >         |
++-------------------+------------------+
+
+The purpose of this operator is to find off-by-one gaps in conditions.
+Tests that never check the case where both values are equal will not notice the change.
+It uses the type information of the index store, so it changes a comparison only when its type also has the new operator.
+It leaves alone the operators of packages, and code that Muter has no index for.
+
+Mutating a boundary
+
+if count > 10 {
+    // something happens here
+}
+
+becomes
+
+if count >= 10 {
+    // something happens here
+}
+

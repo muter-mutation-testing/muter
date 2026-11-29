@@ -208,7 +208,11 @@ extension MuterConfiguration {
                 testCommandArguments[destinationIndex],
                 testCommandArguments[destinationIndex + 1],
                 "-xctestrun",
-                testRunFile
+                testRunFile,
+                // When a test fails, xcodebuild collects diagnostics of the simulator, which can take
+                // minutes. Each killed mutant has a failing test, and Muter does not read them.
+                "-collect-test-diagnostics",
+                "never"
             ]
         case .swift:
             return arguments + ["--skip-build"]

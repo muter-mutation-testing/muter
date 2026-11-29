@@ -50,7 +50,9 @@ final class MutationTestingDelegateTests: MuterTestCase {
             "-destination",
             "platform=macOS,arch=x86_64,variant=Mac Catalyst",
             "-xctestrun",
-            "muter.xctestrun"
+            "muter.xctestrun",
+            "-collect-test-diagnostics",
+            "never"
         ])
 
         XCTAssertEqual(testProcess.executableURL?.path, "/tmp/xcodebuild")

@@ -33,6 +33,14 @@ echo " > Creating a configuration file..."
 "$muterdir"/muter init
 cp ./muter.conf.yml "$samplesdir"/created_iOS_config.yml
 
+# `muter init` picks the simulator by name. A CI job can give a simulator that it started itself, so
+# that xcodebuild does not start one, and so that the runs do not depend on the devices of the machine.
+if [ -n "$ACCEPTANCE_SIMULATOR" ]; then
+    echo " > Waiting for the simulator $ACCEPTANCE_SIMULATOR..."
+    sed -i '' "s/platform=iOS Simulator,name=.*/platform=iOS Simulator,id=$ACCEPTANCE_SIMULATOR/" ./muter.conf.yml
+    xcrun simctl bootstatus "$ACCEPTANCE_SIMULATOR" -b > /dev/null
+fi
+
 echo " > Running in CLI mode..."
 rm -rf ../ExampleApp_muter_logs 2>/dev/null
 "$muterdir"/muter --skip-coverage --skip-update-check > "$samplesdir"/muters_output.txt 2>"$samplesdir"/muters_output.stderr.log
