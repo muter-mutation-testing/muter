@@ -35,6 +35,28 @@ final class SwiftCoverageTests: MuterTestCase {
         )
     }
 
+    func test_testBinariesWithoutBundle_whenTheBuildWritesAnXCTestExecutable() {
+        process.stdoutToBeReturned = "/build/AppPackageTests.xctest\n"
+
+        XCTAssertEqual(sut.testBinariesWithoutBundle(at: "/build"), ["/build/AppPackageTests.xctest"])
+    }
+
+    func test_testBinariesWithoutBundle_whenTheBuildWritesALibraryForEachTestTarget() {
+        process.stdoutToBeReturned = ""
+        process.stdoutToBeReturned = "/build/CoreTests-test-runner\n/build/AppTests-test-runner\n"
+
+        let binaries = sut.testBinariesWithoutBundle(at: "/build")
+
+        XCTAssertEqual(process.arguments, ["/build", "-name", "*-test-runner"])
+        XCTAssertEqual(binaries, ["/build/AppTests.so", "/build/CoreTests.so"])
+        XCTAssertEqual(sut.llvmCovObjects(binaries), ["/build/AppTests.so", "-object", "/build/CoreTests.so"])
+    }
+
+    func test_testBinariesWithoutBundle_whenTheBuildHasNoTests() {
+        XCTAssertEqual(sut.testBinariesWithoutBundle(at: "/build"), [])
+        XCTAssertEqual(sut.llvmCovObjects([]), [])
+    }
+
     func test_whenTheTestCommandSetsTheIndexStore_thenMuterKeepsIt() {
         let configuration = MuterConfiguration(executable: "/path/to/swift", arguments: ["test", "--disable-index-store"])
 
@@ -65,16 +87,16 @@ final class SwiftCoverageTests: MuterTestCase {
             "/usr/bin/find"
         )
 
-        XCTAssertEqual(
-            process.arguments, [
-                "/path/to/binary",
-                "-name",
-                "*.xctest",
-            ]
-        )
+        // On Linux, no `.xctest` was found, so the search goes on.
+        #if !os(macOS)
+        let name = "*-test-runner"
+        #else
+        let name = "*.xctest"
+        #endif
+        XCTAssertEqual(process.arguments, ["/path/to/binary", "-name", name])
     }
 
-    #if os(Linux)
+    #if !os(macOS)
     func test_whenFindTestArtifactsCommandSucceeds_thenGenerateCoverageTable() {
         process.stdoutToBeReturned = "something"
         process.stdoutToBeReturned = "/path/to/binary"
@@ -99,7 +121,6 @@ final class SwiftCoverageTests: MuterTestCase {
         )
     }
     #else
-
     func test_whenFindTestArtifactsCommandSucceeds_thenGenerateCoverageTable() {
         process.stdoutToBeReturned = "something"
         process.stdoutToBeReturned = "/path/to/binary"
@@ -182,6 +203,25 @@ final class SwiftCoverageTests: MuterTestCase {
         )
     }
 
+    #if !os(macOS)
+    func test_functionCoverage() throws {
+        process.stdoutToBeReturned = "/build/directory"
+        process.stdoutToBeReturned = ""
+        process.stdoutToBeReturned = "/build/CoreTests-test-runner\n/build/AppTests-test-runner\n"
+        process.stdoutToBeReturned = "/path/to/coverage.profdata"
+        process.stdoutToBeReturned = "/path/to/llvm-cov"
+        process.stdoutToBeReturned = loadFixture("llvmCovExport.json")
+
+        let functionsCoverage = sut.functionsCoverage(muterConfiguration)
+
+        XCTAssertEqual(process.executableURL?.path, "/path/to/llvm-cov")
+        XCTAssertEqual(
+            process.arguments?.prefix(4),
+            ["export", "/build/AppTests.so", "-object", "/build/CoreTests.so"]
+        )
+        XCTAssertFalse(functionsCoverage.regionsForFile("/path/to/file.swift").isEmpty)
+    }
+    #else
     func test_functionCoverage() throws {
         process.stdoutToBeReturned = "/build/directory"
         process.stdoutToBeReturned = "/path/to/testExecutable.xctest"
@@ -238,4 +278,5 @@ final class SwiftCoverageTests: MuterTestCase {
 
         XCTAssertEqual(process.arguments?.prefix(3), ["llvm-cov", "export", "/build/A.xctest/Contents/MacOS/A"])
     }
+    #endif
 }

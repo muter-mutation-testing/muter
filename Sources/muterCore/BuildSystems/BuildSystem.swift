@@ -59,6 +59,13 @@ extension BuildSystemCoverage {
         }
         CoverageDiagnostics.debug("build directory: \(buildDirectory)")
 
+        #if !os(macOS)
+        let testBinaries = testBinariesWithoutBundle(at: buildDirectory)
+        guard !testBinaries.isEmpty else {
+            CoverageDiagnostics.warn("No test binary was found in \(buildDirectory).")
+            return .null
+        }
+        #else
         guard let xctestExecutable = xctestExecutable(at: buildDirectory) else {
             CoverageDiagnostics.warn("No .xctest bundle was found in \(buildDirectory).")
             return .null
@@ -69,7 +76,9 @@ extension BuildSystemCoverage {
             CoverageDiagnostics.warn("No test binary was found in \(xctestExecutable).")
             return .null
         }
-        CoverageDiagnostics.debug("test binary: \(testBinary)")
+        let testBinaries = [testBinary]
+        #endif
+        CoverageDiagnostics.debug("test binary: \(testBinaries.joined(separator: ", "))")
 
         guard let testProfile = testProfileData(at: buildDirectory) else {
             CoverageDiagnostics.warn("No .profdata file was found in \(buildDirectory).")
@@ -78,11 +87,11 @@ extension BuildSystemCoverage {
         CoverageDiagnostics.debug("profile data: \(testProfile)")
 
         guard let reportJson = llvmCovJsonReport(
-            withExecutableAt: testBinary,
+            withExecutablesAt: testBinaries,
             coverageProfile: testProfile
         )
         else {
-            CoverageDiagnostics.warn("llvm-cov export gave no output for \(testBinary).")
+            CoverageDiagnostics.warn("llvm-cov export gave no output for \(testBinaries.joined(separator: ", ")).")
             return .null
         }
         CoverageDiagnostics.debug("llvm-cov export: \(reportJson.count) bytes")
@@ -115,6 +124,30 @@ extension BuildSystemCoverage {
             .flatMap { firstPath(in: $0) { !$0.contains(".dSYM/") } }
     }
 
+    /// The files with the tests on Linux, where a `.xctest` is not a bundle. The older SwiftPM build
+    /// engine writes one executable for the package, `<package>PackageTests.xctest`. The newer one,
+    /// the default since Swift 6.4, writes a library and a runner for each test target:
+    /// `AppTests.so` and `AppTests-test-runner`. Only the library has the code of the tests and of
+    /// the modules that they use.
+    func testBinariesWithoutBundle(at buildDirectory: String) -> [String] {
+        if let executable = xctestExecutable(at: buildDirectory) {
+            return [executable]
+        }
+
+        let runnerSuffix = "-test-runner"
+        return (process().find(atPath: buildDirectory, byName: "*\(runnerSuffix)") ?? "")
+            .components(separatedBy: "\n")
+            .map(\.trimmed)
+            .filter { $0.hasSuffix(runnerSuffix) }
+            .map { $0.dropLast(runnerSuffix.count) + ".so" }
+            .sorted()
+    }
+
+    /// The arguments that name `binaries` for `llvm-cov`, which takes the first one as it is.
+    func llvmCovObjects(_ binaries: [String]) -> [String] {
+        binaries.prefix(1) + binaries.dropFirst().flatMap { ["-object", $0] }
+    }
+
     /// `find` prints one path per line. Two paths joined by a newline are not a path.
     private func firstPath(
         in findOutput: String,
@@ -138,22 +171,17 @@ extension BuildSystemCoverage {
 
     /// The `llvm-cov export` JSON, as the process wrote it. The report can be hundreds of megabytes
     /// for a large app, so it stays `Data`: each conversion to a `String` and back made a full copy.
-    func llvmCovJsonReport(withExecutableAt executablePath: String, coverageProfile: String) -> Data? {
-        #if os(Linux)
+    func llvmCovJsonReport(withExecutablesAt executablePaths: [String], coverageProfile: String) -> Data? {
+        #if !os(macOS)
         let url = process().which("llvm-cov")
-        let arguments = [
-            "export",
-            executablePath,
+        let arguments = ["export"] + llvmCovObjects(executablePaths) + [
             "-instr-profile",
             coverageProfile,
             "--ignore-filename-regex=.build|Tests",
         ]
         #else
         let url = process().which("xcrun")
-        let arguments = [
-            "llvm-cov",
-            "export",
-            executablePath,
+        let arguments = ["llvm-cov", "export"] + llvmCovObjects(executablePaths) + [
             "-instr-profile",
             coverageProfile,
             "--ignore-filename-regex=.build|Tests",

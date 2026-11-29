@@ -9,8 +9,7 @@ final class SwiftCoverage: BuildSystemCoverage {
     ) -> Result<Coverage, CoverageError> {
         guard runWithCoverageEnabled(using: configuration) != nil,
               let binaryPath = buildDirectory(configuration),
-              let testArtifact = xctestExecutable(at: binaryPath),
-              let coverageReport = coverageReport(binaryPath, testArtifact)
+              let coverageReport = coverageReport(binaryPath)
         else {
             return .failure(.build)
         }
@@ -67,24 +66,27 @@ final class SwiftCoverage: BuildSystemCoverage {
         return (percent: percent, filesWithoutCoverage: filesWithoutCoverage)
     }
 
-    private func coverageReport(
-        _ binaryPath: String,
-        _ testArtifactPath: String
-    ) -> String? {
-        let packageTests = URL(fileURLWithPath: testArtifactPath)
-            .deletingPathExtension()
-            .lastPathComponent
+    private func coverageReport(_ binaryPath: String) -> String? {
+        #if !os(macOS)
+        let testBinaries = testBinariesWithoutBundle(at: binaryPath)
+        guard !testBinaries.isEmpty else {
+            return nil
+        }
 
-        #if os(Linux)
         let url = process().which("llvm-cov") ?? ""
-        let arguments = [
-            "report",
-            testArtifactPath,
+        let arguments = ["report"] + llvmCovObjects(testBinaries) + [
             "-instr-profile",
             binaryPath + "/codecov/default.profdata",
             "--ignore-filename-regex=.build|Tests",
         ]
         #else
+        guard let testArtifactPath = xctestExecutable(at: binaryPath) else {
+            return nil
+        }
+
+        let packageTests = URL(fileURLWithPath: testArtifactPath)
+            .deletingPathExtension()
+            .lastPathComponent
         let url = process().which("xcrun") ?? ""
         let arguments = [
             "llvm-cov",
