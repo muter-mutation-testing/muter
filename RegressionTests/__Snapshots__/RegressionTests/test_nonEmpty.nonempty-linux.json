@@ -1,0 +1,312 @@
+{
+  "fileReports" : [
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 7,
+              "line" : 93
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "NonEmpty+Dictionary.swift",
+      "mutationScore" : 100
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 37,
+              "line" : 14
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "self.rawValue.append(newElement)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 50,
+              "line" : 18
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "self.rawValue.append(contentsOf: newElements)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 44,
+              "line" : 22
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "self.rawValue.insert(newElement, at: i)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 57,
+              "line" : 28
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "self.rawValue.insert(contentsOf: newElements, at: i)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 32,
+              "line" : 32
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "lhs.append(contentsOf: rhs)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 69,
+              "line" : 49
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "rhs.insert(contentsOf: ContiguousArray(lhs), at: rhs.startIndex)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "passed"
+        }
+      ],
+      "fileName" : "NonEmpty+RangeReplaceableCollection.swift",
+      "mutationScore" : 83
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 25,
+              "line" : 129
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "copy.formUnion(self)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "passed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 35,
+              "line" : 142
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "self.formUnion(other.rawValue)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "passed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 26,
+              "line" : 22
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "copy.formUnion(other)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 26,
+              "line" : 28
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "copy.formUnion(other)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 44,
+              "line" : 64
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "self.rawValue.formUnion(other.rawValue)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 35,
+              "line" : 68
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "self.rawValue.formUnion(other)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "NonEmpty+SetAlgebra.swift",
+      "mutationScore" : 67
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 37,
+              "line" : 39
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "self.rawValue.write(to: &target)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "passed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 32,
+              "line" : 45
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "self.rawValue.write(string)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "passed"
+        }
+      ],
+      "fileName" : "NonEmpty+String.swift",
+      "mutationScore" : 0
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 45,
+              "line" : 155
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "self.rawValue.shuffle(using: &generator)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "passed"
+        }
+      ],
+      "fileName" : "NonEmpty.swift",
+      "mutationScore" : 0
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 0,
+              "line" : 0
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "",
+            "before" : "",
+            "description" : ""
+          },
+          "testSuiteOutcome" : "noCoverage"
+        }
+      ],
+      "fileName" : "NonEmpty+String.swift",
+      "mutationScore" : 0
+    }
+  ],
+  "globalMutationScore" : 63,
+  "numberOfIgnoredMutants" : 0,
+  "numberOfKilledMutants" : 10,
+  "operatorReports" : [
+    {
+      "mutationOperator" : "RelationalOperatorReplacement",
+      "numberOfKilledMutants" : 1,
+      "numberOfMutants" : 1
+    },
+    {
+      "mutationOperator" : "RemoveSideEffects",
+      "numberOfKilledMutants" : 9,
+      "numberOfMutants" : 15
+    }
+  ],
+  "projectCodeCoverage" : 62,
+  "totalAppliedMutationOperators" : 16
+}

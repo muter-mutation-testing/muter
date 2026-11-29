@@ -155,7 +155,9 @@ struct MutationTestingDelegate: MutationTestingIODelegate {
             ? try runTestProcess(process)
             : try runTestProcess(process, withTimeout: timeout!)
 
-        let testExecutionLog = try String(contentsOf: logFileUrl)
+        // The log can contain bytes that are not valid UTF-8, for example when two processes write to it
+        // at the same time. A strict decoding then fails and loses the log, so invalid bytes are replaced.
+        let testExecutionLog = try String(decoding: Data(contentsOf: logFileUrl), as: UTF8.self)
         let testResult = TestSuiteOutcome.from(
             testLog: testExecutionLog,
             terminationStatus: process.terminationStatus,
