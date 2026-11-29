@@ -220,6 +220,7 @@ struct ArithmeticOperation: Equatable {
         }
 
         guard let name = rest.range(of: ".\(`operator`) infix("),
+              // muter:disable next-line SwapRangeOperator: `range(of:range:)` takes a `Range`, so the mutant does not compile.
               let arrow = rest.range(of: ") -> ", range: name.upperBound ..< rest.endIndex)
         else {
             return nil
