@@ -2,7 +2,14 @@
 
 echo "🦕🦕🦕🦕🦕🦕🦕🦕 Regression Testing has started 🦕🦕🦕🦕🦕🦕🦕🦕"
 
-muterdir="../../.build/debug"
+# The Xcode projects run only on macOS. Linux has its own list of SwiftPM projects.
+if [ "$(uname)" = "Linux" ]; then
+    # SwiftPM does not always create `.build/debug` on Linux.
+    muterdir="$(swift build --show-bin-path)" || exit 1
+else
+    muterdir="../../.build/debug"
+fi
+
 samplesdir="../../RegressionTests/samples"
 
 rm -rf ./RegressionTests/samples
@@ -37,10 +44,17 @@ pids=""
 
 start=$(date +%s)
 
-echo "Running Regression Tests on BonMot, Parser Combinator and Project With Concurrency..."
-regression_test BonMot bonmot_regression_test_output
-regression_test FFCParserCombinator parsercombinator_regression_test_output --skip-coverage
-regression_test ProjectWithConcurrency projectwithconcurrency_test_output --skip-coverage
+if [ "$(uname)" = "Linux" ]; then
+    echo "Running Regression Tests on NonEmpty, XMLCoder and Project With Concurrency..."
+    regression_test NonEmpty nonempty_regression_test_output
+    regression_test XMLCoder xmlcoder_regression_test_output
+    regression_test ProjectWithConcurrency projectwithconcurrency_test_output --skip-coverage --configuration muter.linux.conf.yml
+else
+    echo "Running Regression Tests on BonMot, Parser Combinator and Project With Concurrency..."
+    regression_test BonMot bonmot_regression_test_output
+    regression_test FFCParserCombinator parsercombinator_regression_test_output --skip-coverage
+    regression_test ProjectWithConcurrency projectwithconcurrency_test_output --skip-coverage
+fi
 muterStatus=0
 for pid in $pids; do
     wait "$pid" || muterStatus=1

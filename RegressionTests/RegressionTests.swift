@@ -59,6 +59,38 @@ final class RegressionTests: XCTestCase {
         }
     }
 
+    // The Xcode projects run only on macOS. Linux has its own list of SwiftPM projects and its own snapshots.
+    #if os(Linux)
+    func test_nonEmpty() {
+        let path = "\(rootTestDirectory)/samples/nonempty_regression_test_output.json"
+        if case let .failure(MuterError.literal(reason: description)) = runRegressionTest(
+            forFixtureNamed: "nonempty-linux",
+            withResultAt: path
+        ) {
+            XCTFail(description)
+        }
+    }
+
+    func test_xmlCoder() {
+        let path = "\(rootTestDirectory)/samples/xmlcoder_regression_test_output.json"
+        if case let .failure(MuterError.literal(reason: description)) = runRegressionTest(
+            forFixtureNamed: "xmlcoder-linux",
+            withResultAt: path
+        ) {
+            XCTFail(description)
+        }
+    }
+
+    func test_projectWithConcurrency() {
+        let path = "\(rootTestDirectory)/samples/projectwithconcurrency_test_output.json"
+        if case let .failure(MuterError.literal(reason: description)) = runRegressionTest(
+            forFixtureNamed: "projectwithconcurrency-linux",
+            withResultAt: path
+        ) {
+            XCTFail(description)
+        }
+    }
+    #else
     func test_bonMot() {
         let path = "\(rootTestDirectory)/samples/bonmot_regression_test_output.json"
         if case let .failure(MuterError.literal(reason: description)) = runRegressionTest(
@@ -88,6 +120,7 @@ final class RegressionTests: XCTestCase {
             XCTFail(description)
         }
     }
+    #endif
 }
 
 private extension RegressionTests {

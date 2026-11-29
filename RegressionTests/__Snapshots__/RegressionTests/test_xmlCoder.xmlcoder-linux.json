@@ -1,0 +1,1180 @@
+{
+  "fileReports" : [
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapBooleanLiteral",
+            "position" : {
+              "column" : 49,
+              "line" : 20
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "true",
+            "before" : "false",
+            "description" : "changed false to true"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapBooleanLiteral",
+            "position" : {
+              "column" : 49,
+              "line" : 21
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "false",
+            "before" : "true",
+            "description" : "changed true to false"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapBooleanLiteral",
+            "position" : {
+              "column" : 16,
+              "line" : 29
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "true",
+            "before" : "false",
+            "description" : "changed false to true"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapTernary",
+            "position" : {
+              "column" : 44,
+              "line" : 43
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "(unboxed) ? \"false\" : \"true\"",
+            "before" : "(unboxed) ? \"true\" : \"false\"",
+            "description" : "swapped ternary operator"
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "BoolBox.swift",
+      "mutationScore" : 100
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapBooleanLiteral",
+            "position" : {
+              "column" : 16,
+              "line" : 43
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "true",
+            "before" : "false",
+            "description" : "changed false to true"
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "DataBox.swift",
+      "mutationScore" : 100
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "ArithmeticOperatorReplacement",
+            "position" : {
+              "column" : 64,
+              "line" : 41
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "*",
+            "before" : "\/",
+            "description" : "changed \/ to *"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "ArithmeticOperatorReplacement",
+            "position" : {
+              "column" : 62,
+              "line" : 69
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "\/",
+            "before" : "*",
+            "description" : "changed * to \/"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapBooleanLiteral",
+            "position" : {
+              "column" : 16,
+              "line" : 85
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "true",
+            "before" : "false",
+            "description" : "changed false to true"
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "DateBox.swift",
+      "mutationScore" : 100
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapBooleanLiteral",
+            "position" : {
+              "column" : 16,
+              "line" : 30
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "true",
+            "before" : "false",
+            "description" : "changed false to true"
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "DecimalBox.swift",
+      "mutationScore" : 100
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "ConditionalBoundaryReplacement",
+            "position" : {
+              "column" : 29,
+              "line" : 65
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : ">=",
+            "before" : ">",
+            "description" : "changed > to >="
+          },
+          "testSuiteOutcome" : "passed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 29,
+              "line" : 65
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "<=",
+            "before" : ">",
+            "description" : "changed > to <="
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapBooleanLiteral",
+            "position" : {
+              "column" : 16,
+              "line" : 28
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "true",
+            "before" : "false",
+            "description" : "changed false to true"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapTernary",
+            "position" : {
+              "column" : 52,
+              "line" : 65
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "(unboxed > 0.0) ? \"-INF\" : \"INF\"",
+            "before" : "(unboxed > 0.0) ? \"INF\" : \"-INF\"",
+            "description" : "swapped ternary operator"
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "FloatBox.swift",
+      "mutationScore" : 75
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapBooleanLiteral",
+            "position" : {
+              "column" : 16,
+              "line" : 32
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "true",
+            "before" : "false",
+            "description" : "changed false to true"
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "IntBox.swift",
+      "mutationScore" : 100
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapBooleanLiteral",
+            "position" : {
+              "column" : 16,
+              "line" : 45
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "true",
+            "before" : "false",
+            "description" : "changed false to true"
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "KeyedBox.swift",
+      "mutationScore" : 100
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapBooleanLiteral",
+            "position" : {
+              "column" : 16,
+              "line" : 13
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "false",
+            "before" : "true",
+            "description" : "changed true to false"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapBooleanLiteral",
+            "position" : {
+              "column" : 16,
+              "line" : 25
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "false",
+            "before" : "true",
+            "description" : "changed true to false"
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "NullBox.swift",
+      "mutationScore" : 100
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapBooleanLiteral",
+            "position" : {
+              "column" : 16,
+              "line" : 19
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "true",
+            "before" : "false",
+            "description" : "changed false to true"
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "SingleKeyedBox.swift",
+      "mutationScore" : 100
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapBooleanLiteral",
+            "position" : {
+              "column" : 16,
+              "line" : 25
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "true",
+            "before" : "false",
+            "description" : "changed false to true"
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "StringBox.swift",
+      "mutationScore" : 100
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapBooleanLiteral",
+            "position" : {
+              "column" : 16,
+              "line" : 32
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "true",
+            "before" : "false",
+            "description" : "changed false to true"
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "UIntBox.swift",
+      "mutationScore" : 100
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapBooleanLiteral",
+            "position" : {
+              "column" : 16,
+              "line" : 30
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "true",
+            "before" : "false",
+            "description" : "changed false to true"
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "URLBox.swift",
+      "mutationScore" : 100
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapBooleanLiteral",
+            "position" : {
+              "column" : 16,
+              "line" : 13
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "true",
+            "before" : "false",
+            "description" : "changed false to true"
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "UnkeyedBox.swift",
+      "mutationScore" : 100
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 24,
+              "line" : 45
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "==",
+            "before" : "!=",
+            "description" : "changed != to =="
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 36,
+              "line" : 44
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "buffer.append((key, value))",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 41,
+              "line" : 63
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "buffer.reserveCapacity(capacity)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "passed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 41,
+              "line" : 64
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "keyMap.reserveCapacity(capacity)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "passed"
+        }
+      ],
+      "fileName" : "KeyedStorage.swift",
+      "mutationScore" : 50
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "ConditionalBoundaryReplacement",
+            "position" : {
+              "column" : 21,
+              "line" : 37
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : ">=",
+            "before" : ">",
+            "description" : "changed > to >="
+          },
+          "testSuiteOutcome" : "passed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 21,
+              "line" : 37
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "<=",
+            "before" : ">",
+            "description" : "changed > to <="
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 46,
+              "line" : 37
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "String+Extensions.swift",
+      "mutationScore" : 67
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 48,
+              "line" : 12
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "Utils.swift",
+      "mutationScore" : 100
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "ChangeLogicalConnector",
+            "position" : {
+              "column" : 31,
+              "line" : 31
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "||",
+            "before" : "&&",
+            "description" : "changed && to ||"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "ChangeLogicalConnector",
+            "position" : {
+              "column" : 50,
+              "line" : 31
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "||",
+            "before" : "&&",
+            "description" : "changed && to ||"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 24,
+              "line" : 31
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 43,
+              "line" : 31
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 64,
+              "line" : 31
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "XMLHeader.swift",
+      "mutationScore" : 100
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "SwapBooleanLiteral",
+            "position" : {
+              "column" : 48,
+              "line" : 15
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "false",
+            "before" : "true",
+            "description" : "changed true to false"
+          },
+          "testSuiteOutcome" : "passed"
+        }
+      ],
+      "fileName" : "SingleValueDecodingContainer.swift",
+      "mutationScore" : 0
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 45,
+              "line" : 49
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 37,
+              "line" : 62
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "XMLChoiceDecodingContainer.swift",
+      "mutationScore" : 100
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "ArithmeticOperatorReplacement",
+            "position" : {
+              "column" : 30,
+              "line" : 119
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "-=",
+            "before" : "+=",
+            "description" : "changed += to -="
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "ConditionalBoundaryReplacement",
+            "position" : {
+              "column" : 29,
+              "line" : 45
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : ">",
+            "before" : ">=",
+            "description" : "changed >= to >"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 18,
+              "line" : 121
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 29,
+              "line" : 45
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "<",
+            "before" : ">=",
+            "description" : "changed >= to <"
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "XMLUnkeyedDecodingContainer.swift",
+      "mutationScore" : 100
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "ChangeLogicalConnector",
+            "position" : {
+              "column" : 32,
+              "line" : 186
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "&&",
+            "before" : "||",
+            "description" : "changed || to &&"
+          },
+          "testSuiteOutcome" : "passed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "ChangeLogicalConnector",
+            "position" : {
+              "column" : 32,
+              "line" : 258
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "&&",
+            "before" : "||",
+            "description" : "changed || to &&"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "ChangeLogicalConnector",
+            "position" : {
+              "column" : 39,
+              "line" : 262
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "&&",
+            "before" : "||",
+            "description" : "changed || to &&"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "ChangeLogicalConnector",
+            "position" : {
+              "column" : 38,
+              "line" : 266
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "&&",
+            "before" : "||",
+            "description" : "changed || to &&"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "ChangeLogicalConnector",
+            "position" : {
+              "column" : 42,
+              "line" : 270
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "&&",
+            "before" : "||",
+            "description" : "changed || to &&"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "ConditionalBoundaryReplacement",
+            "position" : {
+              "column" : 29,
+              "line" : 280
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : ">=",
+            "before" : ">",
+            "description" : "changed > to >="
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 19,
+              "line" : 258
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 42,
+              "line" : 258
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "passed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 26,
+              "line" : 262
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 49,
+              "line" : 262
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "passed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 26,
+              "line" : 266
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 48,
+              "line" : 266
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "passed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 26,
+              "line" : 270
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 52,
+              "line" : 270
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "passed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 29,
+              "line" : 280
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "<=",
+            "before" : ">",
+            "description" : "changed > to <="
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 30,
+              "line" : 61
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "XMLEncoderImplementation.swift",
+      "mutationScore" : 69
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 37,
+              "line" : 36
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "containers.append(container)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 37,
+              "line" : 42
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "containers.append(container)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 37,
+              "line" : 48
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "containers.append(container)",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 68,
+              "line" : 63
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "removed line",
+            "before" : "precondition(!containers.isEmpty, \"Empty container stack.\")",
+            "description" : "removed line"
+          },
+          "testSuiteOutcome" : "passed"
+        }
+      ],
+      "fileName" : "XMLEncodingStorage.swift",
+      "mutationScore" : 75
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "ArithmeticOperatorReplacement",
+            "position" : {
+              "column" : 50,
+              "line" : 100
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "+",
+            "before" : "-",
+            "description" : "changed - to +"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "ArithmeticOperatorReplacement",
+            "position" : {
+              "column" : 77,
+              "line" : 100
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "+",
+            "before" : "-",
+            "description" : "changed - to +"
+          },
+          "testSuiteOutcome" : "killed"
+        },
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RelationalOperatorReplacement",
+            "position" : {
+              "column" : 30,
+              "line" : 100
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "!=",
+            "before" : "==",
+            "description" : "changed == to !="
+          },
+          "testSuiteOutcome" : "killed"
+        }
+      ],
+      "fileName" : "XMLReferencingEncoder.swift",
+      "mutationScore" : 100
+    },
+    {
+      "appliedOperators" : [
+        {
+          "mutationPoint" : {
+            "mutationOperatorId" : "RemoveSideEffects",
+            "position" : {
+              "column" : 0,
+              "line" : 0
+            }
+          },
+          "mutationSnapshot" : {
+            "after" : "",
+            "before" : "",
+            "description" : ""
+          },
+          "testSuiteOutcome" : "noCoverage"
+        }
+      ],
+      "fileName" : "EncodingErrorExtension.swift",
+      "mutationScore" : 0
+    }
+  ],
+  "globalMutationScore" : 83,
+  "numberOfIgnoredMutants" : 0,
+  "numberOfKilledMutants" : 54,
+  "operatorReports" : [
+    {
+      "mutationOperator" : "RelationalOperatorReplacement",
+      "numberOfKilledMutants" : 19,
+      "numberOfMutants" : 23
+    },
+    {
+      "mutationOperator" : "RemoveSideEffects",
+      "numberOfKilledMutants" : 4,
+      "numberOfMutants" : 7
+    },
+    {
+      "mutationOperator" : "ChangeLogicalConnector",
+      "numberOfKilledMutants" : 6,
+      "numberOfMutants" : 7
+    },
+    {
+      "mutationOperator" : "SwapTernary",
+      "numberOfKilledMutants" : 2,
+      "numberOfMutants" : 2
+    },
+    {
+      "mutationOperator" : "SwapBooleanLiteral",
+      "numberOfKilledMutants" : 16,
+      "numberOfMutants" : 17
+    },
+    {
+      "mutationOperator" : "ArithmeticOperatorReplacement",
+      "numberOfKilledMutants" : 5,
+      "numberOfMutants" : 5
+    },
+    {
+      "mutationOperator" : "ConditionalBoundaryReplacement",
+      "numberOfKilledMutants" : 2,
+      "numberOfMutants" : 4
+    }
+  ],
+  "projectCodeCoverage" : 77,
+  "totalAppliedMutationOperators" : 65
+}
