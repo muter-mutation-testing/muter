@@ -9,14 +9,17 @@ OPTIONS:
   --operators <operators> The list of mutant operators to be used:
                           RelationalOperatorReplacement, RemoveSideEffects,
                           ChangeLogicalConnector, SwapTernary,
-                          SwapBooleanLiteral, SwapRangeOperator
+                          SwapBooleanLiteral, SwapRangeOperator,
+                          ArithmeticOperatorReplacement,
+                          ConditionalBoundaryReplacement
   -c, --configuration <configuration>
                           The path to the muter configuration file.
   --skip-coverage         Skips the step in which Muter runs your project in
                           order to filter out files without coverage.
   --skip-update-check     Skips the step in which Muter checks for newer
                           versions.
-  -f, --format <format>   The report format for muter: plain, json, html, xcode
+  -f, --format <format>   The report format for muter: plain, json, html,
+                          xcode, stryker
   -o, --output <output>   Output file for the report to be saved.
   --version               Show the version.
   -h, --help              Show help information.
