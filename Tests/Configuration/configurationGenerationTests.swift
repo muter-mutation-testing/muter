@@ -41,7 +41,7 @@ final class ConfigurationGenerationTests: MuterTestCase {
         return #"{ "name": "IOSCore", "platforms": [\#(list.joined(separator: ", "))] }"#
     }
 
-    #if !os(Linux)
+    #if os(macOS)
     func test_swiftPackageForIOSOnly_usesXcodebuildWithAnIOSSimulator() {
         // `swift test` builds for macOS, so a package that imports UIKit only builds with xcodebuild (#296).
         process.stdoutToBeReturned = which("swift")

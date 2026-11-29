@@ -9,8 +9,11 @@ enum ComparisonOperator {
     static let ordering: Set = ["<", "<=", ">", ">="]
     static let equality: Set = ["==", "!="]
 
-    /// The modules whose comparable types have all the comparison operators.
-    private static let systemModules: Set = ["Swift", "Foundation", "CoreFoundation", "CoreGraphics"]
+    /// The modules whose comparable types have all the comparison operators. On Linux, `Date` and
+    /// `Decimal` come from `FoundationEssentials`.
+    private static let systemModules: Set = [
+        "Swift", "Foundation", "FoundationEssentials", "CoreFoundation", "CoreGraphics",
+    ]
 
     private static let comparable = "s:SL"
     private static let equatable = "s:SQ"
