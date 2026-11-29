@@ -51,13 +51,4 @@ regression-and-acceptance-test: build-incremental
 mutation-test: clean
 	muter
 
-# ci
-
-ci-regression-test: build-incremental
-	@./Scripts/ci/regression/run_regression_tests.sh
-
-ci-test: build
-	@./Scripts/ci/pull\ request/run_unit_test.sh
-	@./Scripts/ci/pull\ request/extract_coverage.sh
-
 .PHONY: build build-incremental clean test run install uninstall release acceptance-test regression-test regression-and-acceptance-test
