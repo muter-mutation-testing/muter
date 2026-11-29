@@ -20,18 +20,26 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 60
     env:
-      # `muter init` picks an iPhone of the newest runtime that this Xcode supports. With 27.0, that
-      # is not the iPhone Duo.
       DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The simulator starts while Muter builds.
+      - name: Boot the simulator
+        run: |
+          udid="$(xcrun simctl list devices 'iOS 27.0' available | sed -n 's/^ *iPhone 17 (\([0-9A-F-]*\)).*/\1/p' | head -1)"
+          echo "ACCEPTANCE_SIMULATOR=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
       - run: make acceptance-test
+      # The names of the logs contain `:`, which an artifact does not accept.
+      - name: Pack the Muter output
+        if: always()
+        run: tar -czf acceptance-tests-samples.tar.gz -C AcceptanceTests samples
       - name: Upload the Muter output
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: acceptance-tests-samples
-          path: AcceptanceTests/samples/
+          path: acceptance-tests-samples.tar.gz
           retention-days: 7

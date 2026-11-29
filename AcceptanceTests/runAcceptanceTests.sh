@@ -33,19 +33,12 @@ echo " > Creating a configuration file..."
 "$muterdir"/muter init
 cp ./muter.conf.yml "$samplesdir"/created_iOS_config.yml
 
-# xcodebuild boots and stops a simulator that is not running, for each mutant. On a CI machine that
-# takes minutes each time, so the simulator boots once, before the first run.
-if [ -n "$CI" ]; then
-    simulator="$(sed -n 's/.*platform=iOS Simulator,name=//p' ./muter.conf.yml)"
-    echo " > Booting the simulator $simulator..."
-    udid="$(xcrun simctl list devices available --json | /usr/bin/python3 -c '
-import json, re, sys
-runtimes = json.load(sys.stdin)["devices"]
-version = lambda runtime: [int(number) for number in re.findall(r"\d+", runtime.split("iOS-")[-1])]
-found = [(version(runtime), device["udid"]) for runtime, devices in runtimes.items() if "iOS-" in runtime
-         for device in devices if device["name"] == sys.argv[1]]
-print(max(found)[1])' "$simulator")"
-    xcrun simctl bootstatus "$udid" -b > /dev/null
+# `muter init` picks the simulator by name. A CI job can give a simulator that it started itself, so
+# that xcodebuild does not start one, and so that the runs do not depend on the devices of the machine.
+if [ -n "$ACCEPTANCE_SIMULATOR" ]; then
+    echo " > Waiting for the simulator $ACCEPTANCE_SIMULATOR..."
+    sed -i '' "s/platform=iOS Simulator,name=.*/platform=iOS Simulator,id=$ACCEPTANCE_SIMULATOR/" ./muter.conf.yml
+    xcrun simctl bootstatus "$ACCEPTANCE_SIMULATOR" -b > /dev/null
 fi
 
 echo " > Running in CLI mode..."
