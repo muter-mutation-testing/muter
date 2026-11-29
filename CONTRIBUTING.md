@@ -120,7 +120,7 @@ MUTER_DEBUG_COVERAGE=1 muter
 ```
 
 #### Continuous Integration
-CI runs on Bitrise, with the configuration in `bitrise.yml`. A pull request runs the unit tests, the acceptance tests and the regression tests. To change CI, change `bitrise.yml` in a pull request.
+CI runs on GitHub Actions, with the workflows in `.github/workflows`. A pull request runs the unit tests on macOS and Linux, and the acceptance tests and the regression tests on macOS. To change CI, change the workflows in a pull request.
 
 #### Mutation Tests
 It's possible (and encouraged!) to run Muter on itself. To do this with the version of the code you've been working on, run:

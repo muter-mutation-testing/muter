@@ -1,0 +1,72 @@
+name: Unit tests
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops the run of the older one. Each run on master finishes.
+concurrency:
+  group: unit-tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: Unit tests (macOS)
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift --version
+      - run: make test
+
+  linux:
+    name: Unit tests (Linux ${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    container: swift:6.4
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift --version
+      # The image has no `make`.
+      - run: swift test --filter muterTests
+
+  coverage:
+    name: Update the coverage badge
+    if: github.event_name == 'push'
+    needs: macos
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Measure the coverage
+        run: Scripts/ci/coverage_badge.sh > coverage-badge.json
+      - name: Update the gist that the README badge reads
+        env:
+          # A token with the `gist` scope. The workflow's own token cannot write gists.
+          GH_TOKEN: ${{ secrets.GIST_KEY }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::The secret GIST_KEY is missing, so the coverage badge is not updated."
+            exit 0
+          fi
+          gh api --silent --method PATCH gists/2c3b3eae1b44a4c859bb8f8f2f32c783 \
+            -F 'files[muter-coverage-badge.json][content]=@coverage-badge.json'

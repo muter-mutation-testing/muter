@@ -6,7 +6,9 @@ ARGUMENTS:
   <operator>                  Avaiable operators are:
                           RelationalOperatorReplacement, RemoveSideEffects,
                           ChangeLogicalConnector, SwapTernary,
-                          SwapBooleanLiteral, SwapRangeOperator
+                          SwapBooleanLiteral, SwapRangeOperator,
+                          ArithmeticOperatorReplacement,
+                          ConditionalBoundaryReplacement
                               For all operators use: all
 
 OPTIONS:
