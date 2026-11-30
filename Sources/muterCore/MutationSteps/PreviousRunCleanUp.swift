@@ -14,6 +14,16 @@ struct PreviousRunCleanUp: MutationStep {
             return []
         }
 
+        if state.runOptions.mutatedProjectDirectory != nil {
+            throw MuterError.literal(
+                reason: """
+                The mutated project directory \(state.mutatedProjectDirectoryURL.path) already exists. \
+                With --mutated-project-directory, Muter uses only a new folder, and never deletes one. \
+                Delete it, or choose another path.
+                """
+            )
+        }
+
         do {
             try fileManager.removeItem(
                 atPath: state.mutatedProjectDirectoryURL.path

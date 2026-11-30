@@ -20,6 +20,34 @@ final class PreviousRunCleanUpTests: MuterTestCase {
         XCTAssertEqual(fileManager.methodCalls, ["fileExists(atPath:)", "removeItem(atPath:)"])
     }
 
+    func test_refusesAChosenDirectoryThatExists() async throws {
+        fileManager.fileExistsToReturn = [true]
+        state.mutatedProjectDirectoryURL = URL(fileURLWithPath: "/tmp/runs/run1")
+        state.runOptions = .make(mutatedProjectDirectory: URL(fileURLWithPath: "/tmp/runs/run1"))
+
+        try await assertThrowsMuterError(await sut.run(with: state)) { error in
+            guard case let .literal(reason) = error else {
+                XCTFail("Expected literal, got \(error)")
+                return
+            }
+
+            XCTAssertTrue(reason.contains("/tmp/runs/run1"))
+        }
+
+        XCTAssertEqual(fileManager.methodCalls, ["fileExists(atPath:)"])
+    }
+
+    func test_acceptsAChosenDirectoryThatDoesNotExist() async throws {
+        fileManager.fileExistsToReturn = [false]
+        state.mutatedProjectDirectoryURL = URL(fileURLWithPath: "/tmp/runs/run1")
+        state.runOptions = .make(mutatedProjectDirectory: URL(fileURLWithPath: "/tmp/runs/run1"))
+
+        let result = try await sut.run(with: state)
+
+        XCTAssertEqual(result, [])
+        XCTAssertEqual(fileManager.methodCalls, ["fileExists(atPath:)"])
+    }
+
     func test_failsToRemoveTempDirectory() async throws {
         fileManager.errorToThrow = RemoveTempDirectorySpecError.stub
         fileManager.fileExistsToReturn = [true]

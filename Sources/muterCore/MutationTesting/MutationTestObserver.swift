@@ -96,7 +96,7 @@ final class MutationTestObserver {
 
     func start() {
         loggingDirectory = createLoggingDirectory(
-            forProjectAt: fileManager.currentDirectoryPath,
+            forProjectAt: runOptions.mutatedProjectDirectory?.path ?? fileManager.currentDirectoryPath,
             fileManager: fileManager
         )
 

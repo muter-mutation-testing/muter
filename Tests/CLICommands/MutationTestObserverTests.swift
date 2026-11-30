@@ -12,6 +12,23 @@ final class MutationTestObserverTests: MuterTestCase {
         fileManager.currentDirectoryPathToReturn = "/"
     }
 
+    func test_writesLogsNextToTheChosenDirectory() {
+        options = .make(mutatedProjectDirectory: URL(fileURLWithPath: "/tmp/runs/run1"))
+
+        sut.start()
+
+        XCTAssertEqual(fileManager.methodCalls.first, "createDirectory(atPath:withIntermediateDirectories:attributes:)")
+        XCTAssertTrue(fileManager.paths.first?.hasPrefix("/tmp/runs/run1_muter_logs/") ?? false)
+    }
+
+    func test_writesLogsNextToTheProjectByDefault() {
+        fileManager.currentDirectoryPathToReturn = "/tmp/some/projectName"
+
+        sut.start()
+
+        XCTAssertTrue(fileManager.paths.first?.hasPrefix("/tmp/some/projectName_muter_logs/") ?? false)
+    }
+
     func test_flushesStdoutWhenUsingAnXcodeReporter() {
         options = .make(reportFormat: .xcode)
 
