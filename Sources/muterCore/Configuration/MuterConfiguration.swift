@@ -280,8 +280,16 @@ extension MuterConfiguration {
             : testCommandArguments
     }
 
+    /// The `test` action, not an option's value such as `-scheme test`.
+    /// A `test` after an option is taken as that option's value, unless no other `test` fits.
+    private func testActionIndex() -> Int? {
+        let arguments = testCommandArguments
+        let candidates = arguments.indices.filter { arguments[$0] == "test" }
+        return candidates.first { $0 == 0 || !arguments[$0 - 1].hasPrefix("-") } ?? candidates.last
+    }
+
     private func testArgumentsWithtDerivedData() -> [String] {
-        guard let testArgsIndex = indexOfArgument("test") else {
+        guard let testArgsIndex = testActionIndex() else {
             return testCommandArguments
         }
 

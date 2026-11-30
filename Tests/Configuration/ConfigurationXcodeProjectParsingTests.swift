@@ -70,4 +70,28 @@ final class ConfigurationXcodeProjectParsingTests: MuterTestCase {
 
         XCTAssertEqual(sut.derivedDataPath, "DerivedData")
     }
+
+    func test_schemeNamedTest_withDerivedDataPath_keepsTheScheme() {
+        let sut = MuterConfiguration(
+            executable: "/path/to/xcodebuild",
+            arguments: ["-scheme", "test", "-derivedDataPath", "foo/bar", "test"]
+        )
+
+        XCTAssertEqual(
+            sut.buildForTestingArguments,
+            ["-scheme", "test", "-derivedDataPath", "foo/bar", "clean", "build-for-testing"]
+        )
+    }
+
+    func test_schemeNamedTest_withAFlagBeforeTheTestAction_keepsTheScheme() {
+        let sut = MuterConfiguration(
+            executable: "/path/to/xcodebuild",
+            arguments: ["-scheme", "test", "-quiet", "test"]
+        )
+
+        XCTAssertEqual(
+            sut.buildForTestingArguments,
+            ["-scheme", "test", "-quiet", "-derivedDataPath", "DerivedData", "clean", "build-for-testing"]
+        )
+    }
 }
