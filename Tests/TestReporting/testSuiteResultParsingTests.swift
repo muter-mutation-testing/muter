@@ -163,4 +163,27 @@ final class TestSuiteResultParsingTests: MuterTestCase {
         // A crash after it is still a runtime error: nothing in the log counts a failure.
         XCTAssertEqual(TestSuiteOutcome.from(testLog: log, terminationStatus: 1), .runtimeError)
     }
+
+    // MARK: - Parallel testing
+
+    func test_parallelRunWithFailures_isFailed() {
+        let contents = loadLogFile(named: "testRunWithFailures_parallel.log")
+
+        XCTAssertEqual(TestSuiteOutcome.from(testLog: contents, terminationStatus: 65), .failed)
+    }
+
+    func test_timedOutParallelRunThatAlreadyFailedATest_isAFailure() {
+        let log = "Test case 'SelectedTests.testIsPositive()' failed on 'My Mac - xctest (45943)' (0.286 seconds)"
+
+        XCTAssertEqual(
+            TestSuiteOutcome.from(testLog: log, terminationStatus: 15, timeoutExecution: .timeout),
+            .failed
+        )
+    }
+
+    func test_parallelRunWithoutFailures_passes() {
+        let log = "Test case 'SelectedTests.testIsPositive()' passed on 'My Mac - xctest (46230)' (0.001 seconds)"
+
+        XCTAssertEqual(TestSuiteOutcome.from(testLog: log, terminationStatus: 0), .passed)
+    }
 }
