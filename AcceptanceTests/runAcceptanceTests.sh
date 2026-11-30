@@ -109,6 +109,16 @@ rm -rf ../ProjectWithTimeout_muter_logs
 
 cd ../..
 
+echo "🧟‍♂️ Running Muter on a project whose test command has -only-testing..."
+cd ./Repositories/ProjectWithOnlyTesting
+
+rm -rf ../ProjectWithOnlyTesting_muter_logs 2>/dev/null
+"$muterdir"/muter --skip-coverage --skip-update-check > "$samplesdir"/muters_only_testing_output.txt 2>"$samplesdir"/muters_only_testing_output.stderr.log
+cat ../ProjectWithOnlyTesting_muter_logs/*/*.log > "$samplesdir"/muters_only_testing_mutant_logs.txt
+rm -rf ../ProjectWithOnlyTesting_muter_logs
+
+cd ../..
+
 echo "Running Muter's help command..."
 cd ./Repositories/ExampleApp
 
