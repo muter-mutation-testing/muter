@@ -12,6 +12,7 @@ extension Run {
         let configurationURL: URL?
         let testPlanURL: URL?
         let createTestPlan: Bool
+        let mutatedProjectDirectory: URL?
         var isUsingTestPlan: Bool {
             testPlanURL != nil
         }
@@ -25,7 +26,8 @@ extension Run {
             skipUpdateCheck: Bool,
             configurationURL: URL?,
             testPlanURL: URL? = nil,
-            createTestPlan: Bool = false
+            createTestPlan: Bool = false,
+            mutatedProjectDirectory: URL? = nil
         ) {
             self.skipCoverage = skipCoverage
             self.skipUpdateCheck = skipUpdateCheck
@@ -33,6 +35,7 @@ extension Run {
             self.mutationOperatorsList = mutationOperatorsList
             self.configurationURL = configurationURL
             self.testPlanURL = testPlanURL
+            self.mutatedProjectDirectory = mutatedProjectDirectory
 
             self.filesToMutate = filesToMutate.reduce(into: []) { accum, next in
                 accum.append(
@@ -55,6 +58,7 @@ extension Run.Options: Equatable {
             lhs.skipCoverage == rhs.skipCoverage &&
             lhs.skipUpdateCheck == rhs.skipUpdateCheck &&
             lhs.configurationURL == rhs.configurationURL &&
+            lhs.mutatedProjectDirectory == rhs.mutatedProjectDirectory &&
             lhs.testPlanURL == rhs.testPlanURL &&
             lhs.reportOptions.path == rhs.reportOptions.path &&
             "\(lhs.reportOptions.reporter)" == "\(rhs.reportOptions.reporter)"

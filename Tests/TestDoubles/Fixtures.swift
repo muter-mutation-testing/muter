@@ -200,7 +200,8 @@ extension Run.Options {
         skipUpdateCheck: Bool = false,
         configurationURL: URL? = nil,
         testPlanURL: URL? = nil,
-        createTestPlan: Bool = false
+        createTestPlan: Bool = false,
+        mutatedProjectDirectory: URL? = nil
     ) -> Self {
         .init(
             filesToMutate: filesToMutate,
@@ -211,7 +212,8 @@ extension Run.Options {
             skipUpdateCheck: skipUpdateCheck,
             configurationURL: configurationURL,
             testPlanURL: testPlanURL,
-            createTestPlan: createTestPlan
+            createTestPlan: createTestPlan,
+            mutatedProjectDirectory: mutatedProjectDirectory
         )
     }
 }

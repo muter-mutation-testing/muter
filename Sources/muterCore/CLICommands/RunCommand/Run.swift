@@ -23,6 +23,15 @@ struct Run: RunCommand {
     )
     var operators: [MutationOperator.Id] = MutationOperator.Id.allCases
 
+    @Option(
+        help: """
+        Copy the project to this folder instead of <project>_mutated, so runs at the same time do not \
+        share one. The folder must not exist, and must be outside the project. Muter leaves it when \
+        the run ends: delete it yourself.
+        """
+    )
+    var mutatedProjectDirectory: URL?
+
     @OptionGroup var options: RunArguments
     @OptionGroup var reportOptions: ReportArguments
 
@@ -40,7 +49,8 @@ struct Run: RunCommand {
             mutationOperatorsList: mutationOperatorsList,
             skipCoverage: options.skipCoverage,
             skipUpdateCheck: options.skipUpdateCheck,
-            configurationURL: options.configurationURL
+            configurationURL: options.configurationURL,
+            mutatedProjectDirectory: mutatedProjectDirectory
         )
 
         try await run(with: options)
