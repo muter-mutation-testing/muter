@@ -3,7 +3,7 @@ OVERVIEW: Describes a given mutation operator.
 USAGE: muter operator <operator>
 
 ARGUMENTS:
-  <operator>                  Avaiable operators are:
+  <operator>                  Available operators are:
                           RelationalOperatorReplacement, RemoveSideEffects,
                           ChangeLogicalConnector, SwapTernary,
                           SwapBooleanLiteral, SwapRangeOperator,
