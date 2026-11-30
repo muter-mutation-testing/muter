@@ -17,9 +17,10 @@ enum FailedTests {
 
     /// XCTest prints `Executed 12 tests, with 2 failures (0 unexpected) …` for each suite and for the
     /// whole run. The whole run's line has the highest count, also when the runner restarted after
-    /// a crash, because it then prints the totals of all launches.
+    /// a crash, because it then prints the totals of all launches. Skipped tests come before the
+    /// failures: `Executed 12 tests, with 3 tests skipped and 2 failures …`.
     static func xcTestFailures(in testLog: String) -> Int? {
-        let pattern = #"Executed \d+ tests?, with (\d+) failures?"#
+        let pattern = #"Executed \d+ tests?, with (?:\d+ tests? skipped and )?(\d+) failures?"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else {
             return nil
         }
