@@ -282,9 +282,7 @@ extension AcceptanceTests {
         }
     }
 
-    var muterLogsRootPath: String {
-        "\(rootTestDirectory)/samples/muter_logs/"
-    }
+    var muterLogsRootPath: String { "\(rootTestDirectory)/samples/muter_logs/" }
 }
 
 extension AcceptanceTests {
