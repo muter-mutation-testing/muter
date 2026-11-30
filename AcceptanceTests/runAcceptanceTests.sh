@@ -114,7 +114,8 @@ cd ./Repositories/ProjectWithOnlyTesting
 
 rm -rf ../ProjectWithOnlyTesting_muter_logs 2>/dev/null
 "$muterdir"/muter --skip-coverage --skip-update-check > "$samplesdir"/muters_only_testing_output.txt 2>"$samplesdir"/muters_only_testing_output.stderr.log
-cat ../ProjectWithOnlyTesting_muter_logs/*/*.log > "$samplesdir"/muters_only_testing_mutant_logs.txt
+# Leaves out the baseline run's log: its build output names every test file, including the skipped ones.
+find ../ProjectWithOnlyTesting_muter_logs -name '*.log' ! -name 'baseline run.log' -exec cat {} + > "$samplesdir"/muters_only_testing_mutant_logs.txt
 rm -rf ../ProjectWithOnlyTesting_muter_logs
 
 cd ../..
