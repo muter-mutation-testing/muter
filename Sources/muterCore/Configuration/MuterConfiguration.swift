@@ -280,19 +280,13 @@ extension MuterConfiguration {
             : testCommandArguments
     }
 
-    /// Options whose value is a name the user picks, so it could be `test`.
-    private static let optionsWithANamedValue: Set<String> = [
-        "-scheme", "-target", "-configuration", "-testPlan",
-        "-derivedDataPath", "-resultBundlePath", "-archivePath", "-xcconfig",
-    ]
-
-    /// The `test` action, not an option's value such as `-scheme test`.
+    /// The `test` action. A `test` right after an option can be its value, as in `-scheme test`, so the
+    /// first one that does not follow an option is the action. When each one follows an option, as in
+    /// `-scheme test -quiet test`, it is the last one.
     private func testActionIndex() -> Int? {
         let arguments = testCommandArguments
-        return arguments.indices.first {
-            arguments[$0] == "test"
-                && ($0 == 0 || !Self.optionsWithANamedValue.contains(arguments[$0 - 1]))
-        }
+        let candidates = arguments.indices.filter { arguments[$0] == "test" }
+        return candidates.first { $0 == 0 || !arguments[$0 - 1].hasPrefix("-") } ?? candidates.last
     }
 
     private func testArgumentsWithtDerivedData() -> [String] {
