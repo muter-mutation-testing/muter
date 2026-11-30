@@ -1,0 +1,19 @@
+Failing tests:
+	SelectedTests.testIsPositive()
+	STSuite.stFails()
+	-[STSuite paramFails(v:)]
+	STSuite.namedFails()
+
+** TEST EXECUTE FAILED **
+
+Testing started
+Test suite 'SelectedTests' started on 'My Mac - xctest (45943)'
+Test case 'SelectedTests.testIsPositive()' failed on 'My Mac - xctest (45943)' (0.286 seconds)
+Test suite 'SkippedTests' started on 'My Mac - xctest (45952)'
+Test case 'SkippedTests.testLeftOutByOnlyTesting()' passed on 'My Mac - xctest (45952)' (0.001 seconds)
+Test suite 'STSuite' started on 'My Mac - xctest (45951)'
+Test case 'STSuite/stPasses()' passed on 'My Mac - xctest (45951)' (0.000 seconds)
+Test case 'STSuite/namedFails()' failed on 'My Mac - xctest (45951)' (0.001 seconds)
+Test case 'STSuite/paramFails(v:)' failed on 'My Mac - xctest (45951)' (0.001 seconds)
+Test case 'STSuite/stFails()' failed on 'My Mac - xctest (45951)' (0.001 seconds)
+Test case 'STSuite/paramFails(v:)' failed on 'My Mac - xctest (45951)' (0.001 seconds)
