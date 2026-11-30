@@ -6,7 +6,7 @@
 [![regression tests](https://github.com/muter-mutation-testing/muter/actions/workflows/regression-tests.yml/badge.svg?branch=master&event=push)](https://github.com/muter-mutation-testing/muter/actions/workflows/regression-tests.yml?query=branch%3Amaster)
 [![acceptance tests](https://github.com/muter-mutation-testing/muter/actions/workflows/acceptance-tests.yml/badge.svg?branch=master&event=push)](https://github.com/muter-mutation-testing/muter/actions/workflows/acceptance-tests.yml?query=branch%3Amaster)
 [![code coverage](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/rakaramos/2c3b3eae1b44a4c859bb8f8f2f32c783/raw/muter-coverage-badge.json&style=flat)](https://github.com/muter-mutation-testing/muter/actions/workflows/unit-tests.yml?query=branch%3Amaster)
-![mutation score](https://img.shields.io/badge/mutation%20score-67-blue?style=flat)
+![mutation score](https://img.shields.io/badge/mutation%20score-74-blue?style=flat)
 
 ### Automated [mutation testing](https://en.wikipedia.org/wiki/Mutation_testing) for Swift inspired by [Stryker](https://github.com/stryker-mutator/stryker), [PITest](https://github.com/hcoles/pitest), and [Mull](https://github.com/mull-project/mull)
 
