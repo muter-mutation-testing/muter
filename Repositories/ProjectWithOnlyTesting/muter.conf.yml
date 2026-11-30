@@ -1,0 +1,12 @@
+executable: /usr/bin/xcodebuild
+arguments:
+- test
+- -scheme
+- ProjectWithOnlyTesting-Package
+- -destination
+- platform=macOS
+- -only-testing:ProjectWithOnlyTestingTests/SelectedTests
+buildSystem: xcodebuild
+exclude:
+- Package.swift
+excludeCalls: []

@@ -82,6 +82,7 @@ extension TestSuiteOutcome {
         let entireTestLog = NSRange(testLog.startIndex..., in: testLog)
         let numberOfFailureMessages = testFailureRegEx.numberOfMatches(in: testLog, options: [], range: entireTestLog)
         return numberOfFailureMessages > 0 ||
+            (FailedTests.parallelFailures(in: testLog) ?? 0) > 0 ||
             testLog.contains(testFailedMessage(from: .xcodebuild)) ||
             testLog.contains(testFailedMessage(from: .buck))
     }
