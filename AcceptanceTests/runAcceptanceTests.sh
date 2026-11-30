@@ -120,6 +120,25 @@ rm -rf ../ProjectWithOnlyTesting_muter_logs
 
 cd ../..
 
+echo "🧟‍♂️ Running Muter twice at once, each run with its own mutated project directory..."
+cd ./Repositories/ProjectWithTimeout
+
+rm -rf ../ProjectWithTimeout_mutated ../ProjectWithTimeout_muter_logs
+rm -rf ../ProjectWithTimeout_run1 ../ProjectWithTimeout_run1_muter_logs ../ProjectWithTimeout_run2 ../ProjectWithTimeout_run2_muter_logs
+"$muterdir"/muter run --skip-update-check --mutated-project-directory ../ProjectWithTimeout_run1 > "$samplesdir"/muters_concurrent_run1_output.txt 2>&1 &
+first=$!
+"$muterdir"/muter run --skip-update-check --mutated-project-directory ../ProjectWithTimeout_run2 > "$samplesdir"/muters_concurrent_run2_output.txt 2>&1 &
+second=$!
+wait $first
+echo "exit $?" >> "$samplesdir"/muters_concurrent_run1_output.txt
+wait $second
+echo "exit $?" >> "$samplesdir"/muters_concurrent_run2_output.txt
+if [ -d ../ProjectWithTimeout_mutated ]; then echo present; else echo absent; fi > "$samplesdir"/muters_concurrent_default_mutated.txt
+ls -d ../ProjectWithTimeout_run1_muter_logs ../ProjectWithTimeout_run2_muter_logs > "$samplesdir"/muters_concurrent_logs.txt 2>&1
+rm -rf ../ProjectWithTimeout_run1 ../ProjectWithTimeout_run1_muter_logs ../ProjectWithTimeout_run2 ../ProjectWithTimeout_run2_muter_logs
+
+cd ../..
+
 echo "Running Muter's help command..."
 cd ./Repositories/ExampleApp
 

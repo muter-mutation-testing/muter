@@ -1,7 +1,7 @@
 OVERVIEW: Performs mutation testing for the Swift project contained within the
 current directory.
 
-USAGE: muter run [--files-to-mutate <files-to-mutate> ...] [--operators <operators> ...] [--configuration <configuration>] [--skip-coverage] [--skip-update-check] [--format <format>] [--output <output>]
+USAGE: muter run [--files-to-mutate <files-to-mutate> ...] [--operators <operators> ...] [--mutated-project-directory <mutated-project-directory>] [--configuration <configuration>] [--skip-coverage] [--skip-update-check] [--format <format>] [--output <output>]
 
 OPTIONS:
   --files-to-mutate <files-to-mutate>
@@ -12,6 +12,12 @@ OPTIONS:
                           SwapBooleanLiteral, SwapRangeOperator,
                           ArithmeticOperatorReplacement,
                           ConditionalBoundaryReplacement
+  --mutated-project-directory <mutated-project-directory>
+                          Copy the project to this folder instead of
+                          <project>_mutated, so runs at the same time do not
+                          share one. The folder must not exist, and must be
+                          outside the project. Muter leaves it when the run
+                          ends: delete it yourself.
   -c, --configuration <configuration>
                           The path to the muter configuration file.
   --skip-coverage         Skips the step in which Muter runs your project in

@@ -144,6 +144,33 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertFalse(mutantLogs.contains("SkippedTests"))
     }
 
+    func test_twoRunsAtOnceWithTheirOwnMutatedProjectDirectories() throws {
+        for run in ["run1", "run2"] {
+            let output = try contentsOfFileAsString("\(rootTestDirectory)/samples/muters_concurrent_\(run)_output.txt")
+
+            XCTAssertTrue(output.contains("exit 0"), run)
+            // These runs have coverage on, so Muter finds two mutants and the operator column is wider.
+            XCTAssertTrue(
+                output
+                    .contains("ProjectWithTimeout.swift:2   RelationalOperatorReplacement    mutant killed (time out)"),
+                run
+            )
+            XCTAssertTrue(
+                output
+                    .contains("ProjectWithTimeout.swift:2   ConditionalBoundaryReplacement   mutant killed (time out)"),
+                run
+            )
+        }
+
+        let defaultMutated = try contentsOfFileAsString(
+            "\(rootTestDirectory)/samples/muters_concurrent_default_mutated.txt"
+        )
+        let logs = try contentsOfFileAsString("\(rootTestDirectory)/samples/muters_concurrent_logs.txt")
+
+        XCTAssertEqual(defaultMutated.trimmingCharacters(in: .whitespacesAndNewlines), "absent")
+        XCTAssertFalse(logs.contains("No such file"))
+    }
+
     func test_all_operatos() throws {
         try AssertSnapshot(muterOperatorAllOutput)
     }
