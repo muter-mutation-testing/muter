@@ -64,6 +64,21 @@ final class LoggerTests: MuterTestCase {
         ])
     }
 
+    func test_mutationsDiscoveryFinished_countsFilesWithTheSameNameTogether() throws {
+        let mappings = try ["/project/First/main.swift", "/project/Second/main.swift"].map { path in
+            try SchemataMutationMapping.make(
+                filePath: path,
+                (source: "func bar() { }", schemata: [.make(filePath: path, position: .firstPosition)])
+            )
+        }
+
+        sut.mutationsDiscoveryFinished(mutations: mappings)
+
+        let output = printer.linesPassed.joined(separator: "\n")
+        XCTAssertTrue(output.contains("2 mutants in 2 files"), output)
+        XCTAssertTrue(output.contains("main.swift (2 mutants)"), output)
+    }
+
     private func makeSchemataMapping() throws -> SchemataMutationMapping {
         try SchemataMutationMapping.make(
             filePath: "/some/path",
