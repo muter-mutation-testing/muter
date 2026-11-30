@@ -26,8 +26,10 @@ struct Run: RunCommand {
     @Option(
         help: """
         Copy the project to this folder instead of <project>_mutated, so runs at the same time do not \
-        share one. The folder must not exist, and must be outside the project. Muter leaves it when \
-        the run ends: delete it yourself.
+        share one. The folder must not exist, and must be outside the project. Muter also writes its \
+        logs to <folder>_muter_logs, and clones parallel workers to <folder>_worker<n>, which it \
+        deletes, so the project's path must not start with the folder's path. Muter leaves the folder \
+        and its logs when the run ends: delete them yourself.
         """
     )
     var mutatedProjectDirectory: URL?

@@ -3,6 +3,8 @@ import Foundation
 final class MutationTestHandler {
     @Dependency(\.notificationCenter)
     private var notificationCenter
+    @Dependency(\.fileManager)
+    private var fileManager: FileSystemManager
 
     private lazy var observer: MutationTestObserver = .init(runOptions: options)
 
@@ -33,6 +35,11 @@ final class MutationTestHandler {
     }
 
     func run() async throws {
+        // Before the observer, which creates the logs folder next to the chosen folder.
+        if let chosen = options.mutatedProjectDirectory {
+            try CreateMutatedProjectDirectoryURL.validate(chosen, projectPath: fileManager.currentDirectoryPath)
+        }
+
         startObserver()
         notifyMuterLaunched()
         try await runMutationsSteps()

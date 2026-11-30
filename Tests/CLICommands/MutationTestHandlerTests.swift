@@ -84,6 +84,49 @@ final class MutationTestHandlerTests: MuterTestCase {
         stepSpy3.resultToReturn = .success([])
     }
 
+    func test_refusesAChosenFolderInsideTheProjectBeforeLoggingOrRunningAnyStep() async throws {
+        let project = FileManager.default.temporaryDirectory
+            .appendingPathComponent("muter-handler-\(UUID().uuidString)").path
+        try FileManager.default.createDirectory(atPath: project, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: project) }
+        fileManager.currentDirectoryPathToReturn = project
+        sut = MutationTestHandler(
+            options: .make(mutatedProjectDirectory: URL(fileURLWithPath: project + "/run1")),
+            steps: [stepSpy1],
+            state: state
+        )
+
+        try await assertThrowsMuterError(await sut.run()) { error in
+            guard case let .literal(reason) = error else {
+                XCTFail("Expected literal, got \(error)")
+                return
+            }
+
+            XCTAssertTrue(reason.contains("inside the project"))
+        }
+
+        XCTAssertEqual(fileManager.methodCalls, [])
+        XCTAssertTrue(stepSpy1.methodCalls.isEmpty)
+    }
+
+    func test_runsWithAChosenFolderOutsideTheProject() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("muter-handler-\(UUID().uuidString)").path
+        try FileManager.default.createDirectory(atPath: root + "/demo", withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        fileManager.currentDirectoryPathToReturn = root + "/demo"
+        stepSpy1.resultToReturn = .success([])
+        sut = MutationTestHandler(
+            options: .make(mutatedProjectDirectory: URL(fileURLWithPath: root + "/run1")),
+            steps: [stepSpy1],
+            state: state
+        )
+
+        try await sut.run()
+
+        XCTAssertEqual(stepSpy1.methodCalls, ["run(with:)"])
+    }
+
     func test_allSteps() {
         sut = MutationTestHandler(options: .make())
 
