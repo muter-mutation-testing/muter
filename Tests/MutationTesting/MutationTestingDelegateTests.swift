@@ -93,7 +93,11 @@ final class MutationTestingDelegateTests: MuterTestCase {
         // The marker belongs only on the test process (asserted in test_testProcessForSwiftBuild).
         let process = MuterProcessFactory.makeProcess()
 
-        XCTAssertNil(process.environment?[isMuterRunningKey])
+        // When Muter runs these tests, the process inherits the marker from the test process.
+        XCTAssertEqual(
+            process.environment?[isMuterRunningKey],
+            ProcessInfo.processInfo.environment[isMuterRunningKey]
+        )
     }
 
     func test_switchOn() async throws {

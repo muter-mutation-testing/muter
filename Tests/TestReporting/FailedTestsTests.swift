@@ -19,6 +19,19 @@ final class FailedTestsTests: XCTestCase {
         XCTAssertEqual(FailedTests.count(in: "\t Executed 11 tests, with 0 failures (0 unexpected) in 0.020 seconds"), 0)
     }
 
+    func test_xcTest_withSkippedTests_countsTheFailures() {
+        let log = """
+        Test Suite 'ParserTests' failed at 2026-11-26 10:00:00.000.
+        \t Executed 4 tests, with 1 failure (0 unexpected) in 0.010 (0.011) seconds
+        Test Suite 'StringTests' failed at 2026-11-26 10:00:00.000.
+        \t Executed 7 tests, with 3 tests skipped and 2 failures (0 unexpected) in 0.010 (0.011) seconds
+        Test Suite 'All tests' failed at 2026-11-26 10:00:00.000.
+        \t Executed 11 tests, with 3 tests skipped and 3 failures (0 unexpected) in 0.020 (0.022) seconds
+        """
+
+        XCTAssertEqual(FailedTests.count(in: log), 3)
+    }
+
     func test_xcTest_afterACrashRestart_usesTheTotals() {
         let log = """
         Restarting after unexpected exit, crash, or test timeout; summary will include totals from previous launches.

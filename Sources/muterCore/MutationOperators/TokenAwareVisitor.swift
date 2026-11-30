@@ -99,6 +99,7 @@ class TokenAwareVisitor: MuterVisitor {
             codeBlockDescription.startIndex,
             offsetBy: nodePositionOffset + node.description.count
         )
+        // muter:disable next-line SwapRangeOperator: `transform` takes a `Range`, so the mutant does not compile.
         let mutationRangeInCodeBlock = nodeStartRange ..< nodeEndRange
 
         return super.transform(
