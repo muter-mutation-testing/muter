@@ -133,6 +133,17 @@ final class AcceptanceTests: XCTestCase {
         """))
     }
 
+    func test_mutantRunsHonourOnlyTesting() throws {
+        let output = try contentsOfFileAsString("\(rootTestDirectory)/samples/muters_only_testing_output.txt")
+        let mutantLogs = try contentsOfFileAsString(
+            "\(rootTestDirectory)/samples/muters_only_testing_mutant_logs.txt"
+        )
+
+        XCTAssertTrue(output.contains("mutant killed"))
+        XCTAssertTrue(mutantLogs.contains("SelectedTests"))
+        XCTAssertFalse(mutantLogs.contains("SkippedTests"))
+    }
+
     func test_all_operatos() throws {
         try AssertSnapshot(muterOperatorAllOutput)
     }
