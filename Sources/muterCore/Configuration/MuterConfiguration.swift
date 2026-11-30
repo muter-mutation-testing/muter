@@ -212,13 +212,49 @@ extension MuterConfiguration {
                 // When a test fails, xcodebuild collects diagnostics of the simulator, which can take
                 // minutes. Each killed mutant has a failing test, and Muter does not read them.
                 "-collect-test-diagnostics",
-                "never"
-            ]
+                "never",
+            ] + testSelectionArguments
         case .swift:
             return arguments + ["--skip-build"]
         case .unknown:
             return arguments
         }
+    }
+
+    /// xcodebuild flags that choose which tests run, or how they run in parallel. `build-for-testing`
+    /// does not write them to the `.xctestrun` file, so each mutant's `test-without-building` needs
+    /// them too. Retry and repeat flags are left out: a retry can pass a test that a mutant broke.
+    private static let testSelectionFlags: Set<String> = [
+        "-only-testing",
+        "-skip-testing",
+        "-only-test-configuration",
+        "-skip-test-configuration",
+        "-parallel-testing-enabled",
+        "-parallel-testing-worker-count",
+        "-maximum-parallel-testing-workers",
+    ]
+
+    /// The test-selection flags in the test command, with their values, in their order. A flag is
+    /// joined to its value (`-only-testing:Target/Class`) or followed by it (`-only-testing Target/Class`).
+    var testSelectionArguments: [String] {
+        var result: [String] = []
+        var index = testCommandArguments.startIndex
+        while index < testCommandArguments.endIndex {
+            let argument = testCommandArguments[index]
+            let next = testCommandArguments.index(after: index)
+            if Self.testSelectionFlags.contains(argument), next < testCommandArguments.endIndex {
+                result += [argument, testCommandArguments[next]]
+                index = testCommandArguments.index(after: next)
+                continue
+            }
+            if let flag = argument.split(separator: ":", maxSplits: 1).first,
+               argument.contains(":"),
+               Self.testSelectionFlags.contains(String(flag)) {
+                result.append(argument)
+            }
+            index = next
+        }
+        return result
     }
 
     private func indexOfArgument(_ arg: String) -> Int? {
