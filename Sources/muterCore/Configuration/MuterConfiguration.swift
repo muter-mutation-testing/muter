@@ -281,19 +281,18 @@ extension MuterConfiguration {
     }
 
     private func testArgumentsWithtDerivedData() -> [String] {
-        guard derivedDataArgumentIndex() == nil else {
-            return testCommandArguments
-        }
-        
         guard let testArgsIndex = indexOfArgument("test") else {
             return testCommandArguments
         }
-        
+
         var args = testCommandArguments
         args.remove(at: testArgsIndex)
-        args.append("-derivedDataPath")
-        args.append(defaultDerivedData)
-        
+
+        if derivedDataArgumentIndex() == nil {
+            args.append("-derivedDataPath")
+            args.append(defaultDerivedData)
+        }
+
         return args
     }
 }

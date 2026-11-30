@@ -30,7 +30,6 @@ final class ConfigurationXcodeProjectParsingTests: MuterTestCase {
                 "platform=iOS Simulator,name=iPhone SE (3rd generation)",
                 "-derivedDataPath",
                 "foo/bar",
-                "test",
                 "clean",
                 "build-for-testing",
             ]
