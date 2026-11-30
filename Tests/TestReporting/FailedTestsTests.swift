@@ -68,6 +68,33 @@ final class FailedTestsTests: XCTestCase {
         XCTAssertEqual(FailedTests.count(in: log), 2)
     }
 
+    func test_parallelRun_countsEachFailedTestOnce() {
+        // A parameterized test has a line for each argument.
+        let log = """
+        Test case 'SelectedTests.testIsPositive()' failed on 'My Mac - xctest (45943)' (0.286 seconds)
+        Test case 'SkippedTests.testLeftOut()' passed on 'My Mac - xctest (45952)' (0.001 seconds)
+        Test case 'STSuite/paramFails(v:)' failed on 'My Mac - xctest (45951)' (0.001 seconds)
+        Test case 'STSuite/paramFails(v:)' failed on 'My Mac - xctest (45951)' (0.001 seconds)
+        """
+
+        XCTAssertEqual(FailedTests.count(in: log), 2)
+    }
+
+    func test_parallelRun_noFailures() {
+        let log = "Test case 'SelectedTests.testIsPositive()' passed on 'My Mac - xctest (46230)' (0.001 seconds)"
+
+        XCTAssertEqual(FailedTests.count(in: log), 0)
+    }
+
+    func test_parallelRunAndSerialTarget_addUp() {
+        let log = """
+        \t Executed 5 tests, with 1 failure (0 unexpected) in 0.010 (0.011) seconds
+        Test case 'SelectedTests.testIsPositive()' failed on 'My Mac - xctest (45943)' (0.286 seconds)
+        """
+
+        XCTAssertEqual(FailedTests.count(in: log), 2)
+    }
+
     func test_logWithoutASummary_isUnknown() {
         XCTAssertNil(FailedTests.count(in: "error: cannot find 'foo' in scope\n** TEST BUILD FAILED **"))
     }
