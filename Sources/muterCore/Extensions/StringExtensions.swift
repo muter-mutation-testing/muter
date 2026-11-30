@@ -42,7 +42,9 @@ extension String {
 }
 
 extension String {
-    private var stringRange: NSRange { NSRange(location: 0, length: count) }
+    /// In UTF-16 units, as NSRegularExpression counts. `count` counts Characters, so any one that takes more than
+    /// one unit, such as an emoji, a decomposed accent or a CRLF line ending, would cut the end off the search.
+    private var stringRange: NSRange { NSRange(startIndex..., in: self) }
 
     func stringsMatchingRegex(
         _ pattern: String,

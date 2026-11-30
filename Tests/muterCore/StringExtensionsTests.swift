@@ -16,4 +16,14 @@ final class StringExtensionsTests: XCTestCase {
 
         XCTAssertNil(string.convertToCharOffset(from: 2))
     }
+
+    // NSRegularExpression counts UTF-16 units. A range of the string's Characters is shorter whenever one of them
+    // takes more than one unit, as an emoji, a decomposed accent or a CRLF line ending does, and cut off the search.
+    func test_regexHelpersSearchTheWholeString_afterCharactersOfSeveralUTF16Units() {
+        let text = "👍 Cafe\u{301}\r\nTest.xcresult"
+
+        XCTAssertEqual(text.firstMatchOf("^.*.xcresult$", options: .anchorsMatchLines), "Test.xcresult")
+        XCTAssertTrue(text.matches("xcresult$"))
+        XCTAssertEqual(text.stringsMatchingRegex("\\w+$"), ["xcresult"])
+    }
 }
