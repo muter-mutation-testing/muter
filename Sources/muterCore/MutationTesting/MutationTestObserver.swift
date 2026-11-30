@@ -96,7 +96,10 @@ final class MutationTestObserver {
 
     func start() {
         loggingDirectory = createLoggingDirectory(
-            forProjectAt: runOptions.mutatedProjectDirectory?.path ?? fileManager.currentDirectoryPath,
+            forProjectAt: runOptions.mutatedProjectDirectory.map { chosen in
+                // MutationTestHandler has checked the folder, so its path resolves.
+                (try? CreateMutatedProjectDirectoryURL.resolvedPath(of: chosen)) ?? chosen.path
+            } ?? fileManager.currentDirectoryPath,
             fileManager: fileManager
         )
 

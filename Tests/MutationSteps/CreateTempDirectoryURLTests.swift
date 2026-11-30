@@ -16,16 +16,6 @@ final class CreateMutatedProjectDirectoryURLTests: MuterTestCase {
             [.tempDirectoryUrlCreated(URL(fileURLWithPath: "/tmp/some/projectName_mutated"))]
         )
     }
-
-    func test_usesTheChosenDirectory() async throws {
-        state.projectDirectoryURL = URL(fileURLWithPath: "/tmp/some/projectName")
-        state.runOptions = .make(mutatedProjectDirectory: URL(fileURLWithPath: "/tmp/runs/run1"))
-
-        let result = try await sut.run(with: state)
-
-        XCTAssertEqual(result, [.tempDirectoryUrlCreated(URL(fileURLWithPath: "/tmp/runs/run1"))])
-        XCTAssertEqual(fileManager.methodCalls, [])
-    }
 }
 
 /// These use real folders, because the check resolves symbolic links on disk.
@@ -80,20 +70,49 @@ final class MutatedProjectDirectoryValidationTests: XCTestCase {
     }
 
     func test_refusesAFolderInsideTheProjectWhenOnlyOnePathGoesThroughALinkedParent() throws {
-        // realpath, not resolvingSymlinksInPath, which drops /private and so gives back /var.
-        let resolved = try XCTUnwrap(realpath(root, nil))
-        defer { free(resolved) }
-        let resolvedRoot = String(cString: resolved)
+        let resolvedRoot = try resolvedRoot()
         try XCTSkipIf(resolvedRoot == root, "The temporary folder is not behind a link here")
 
         assertRefused(resolvedRoot + "/demo/run1", project: root + "/demo", saying: "inside the project")
         assertRefused(root + "/demo/run1", project: resolvedRoot + "/demo", saying: "inside the project")
     }
 
+    func test_theStepUsesTheChosenFolderAsTheCheckResolvedIt() async throws {
+        try FileManager.default.createDirectory(atPath: root + "/run", withIntermediateDirectories: true)
+        var state = MutationTestState()
+        state.runOptions = .make(mutatedProjectDirectory: URL(fileURLWithPath: root + "/run/../run1"))
+
+        let result = try await CreateMutatedProjectDirectoryURL().run(with: state)
+
+        XCTAssertEqual(result, try [.tempDirectoryUrlCreated(URL(fileURLWithPath: resolvedRoot() + "/run1"))])
+    }
+
+    func test_theStepFollowsALinkBeforeDotDotAsTheCheckDoes() async throws {
+        // alias/.. is other, not root: the worker folder must not land on root/source_worker1.
+        try FileManager.default.createDirectory(atPath: root + "/other/sub", withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(atPath: root + "/source_worker1", withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: root + "/alias", withDestinationPath: root + "/other/sub")
+        let chosen = URL(fileURLWithPath: root + "/alias/../source")
+        var state = MutationTestState()
+        state.runOptions = .make(mutatedProjectDirectory: chosen)
+
+        XCTAssertNoThrow(try validate(chosen.path, project: root + "/source_worker1"))
+        let result = try await CreateMutatedProjectDirectoryURL().run(with: state)
+
+        XCTAssertEqual(result, try [.tempDirectoryUrlCreated(URL(fileURLWithPath: resolvedRoot() + "/other/source"))])
+    }
+
     func test_refusesAFolderWhoseWorkerPathWouldBeTheProjectInAnotherCase() throws {
         try FileManager.default.createDirectory(atPath: root + "/Demo_worker1", withIntermediateDirectories: true)
 
         assertRefused(root + "/demo", project: root + "/Demo_worker1", saying: "_worker")
+    }
+
+    private func resolvedRoot() throws -> String {
+        // realpath, not resolvingSymlinksInPath, which drops /private and so gives back /var.
+        let resolved = try XCTUnwrap(realpath(root, nil))
+        defer { free(resolved) }
+        return String(cString: resolved)
     }
 
     private func validate(_ chosen: String, project: String) throws {

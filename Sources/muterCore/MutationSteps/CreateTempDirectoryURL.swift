@@ -11,7 +11,7 @@ struct CreateMutatedProjectDirectoryURL: MutationStep {
             ]
         }
 
-        return [.tempDirectoryUrlCreated(URL(fileURLWithPath: chosen.standardizedFileURL.path))]
+        return try [.tempDirectoryUrlCreated(URL(fileURLWithPath: Self.resolvedPath(of: chosen)))]
     }
 
     /// Refuses a chosen folder that would put Muter's folders inside the project, or on top of it.
@@ -22,15 +22,7 @@ struct CreateMutatedProjectDirectoryURL: MutationStep {
     /// case, as on the default macOS volume.
     static func validate(_ chosen: URL, projectPath: String) throws {
         let path = chosen.path
-        let parent = (path as NSString).deletingLastPathComponent
-        guard let resolvedParent = realPath(parent) else {
-            throw MuterError.literal(
-                reason: "The folder \(parent), which would hold the mutated project directory, does not exist."
-            )
-        }
-
-        let folder = realPath(path)
-            ?? (resolvedParent as NSString).appendingPathComponent((path as NSString).lastPathComponent)
+        let folder = try resolvedPath(of: chosen)
         let project = realPath(projectPath) ?? projectPath
         let lowercasedFolder = folder.lowercased()
         let lowercasedProject = project.lowercased()
@@ -45,11 +37,29 @@ struct CreateMutatedProjectDirectoryURL: MutationStep {
             throw MuterError.literal(
                 reason: """
                 The project at \(project) starts with the path of the mutated project directory \(path). \
-                Muter also creates \(path)_worker<n> and \(path)_muter_logs, and deletes the worker folders, \
+                Muter also creates \(folder)_worker<n> and \(folder)_muter_logs, and deletes the worker folders, \
                 so it could write into or delete the project. Choose another path.
                 """
             )
         }
+    }
+
+    /// The chosen folder as the file system finds it: links resolved before `..`, as realpath does.
+    /// The check, the copy and the logs all use this one path.
+    static func resolvedPath(of chosen: URL) throws -> String {
+        let path = chosen.path
+        if let resolved = realPath(path) {
+            return resolved
+        }
+
+        let parent = (path as NSString).deletingLastPathComponent
+        guard let resolvedParent = realPath(parent) else {
+            throw MuterError.literal(
+                reason: "The folder \(parent), which would hold the mutated project directory, does not exist."
+            )
+        }
+
+        return (resolvedParent as NSString).appendingPathComponent((path as NSString).lastPathComponent)
     }
 
     private static func realPath(_ path: String) -> String? {

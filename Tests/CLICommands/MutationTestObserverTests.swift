@@ -21,6 +21,22 @@ final class MutationTestObserverTests: MuterTestCase {
         XCTAssertTrue(fileManager.paths.first?.hasPrefix("/tmp/runs/run1_muter_logs/") ?? false)
     }
 
+    func test_writesLogsNextToTheChosenDirectoryAsTheCheckResolvedIt() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("muter-observer-\(UUID().uuidString)").path
+        try FileManager.default.createDirectory(atPath: root + "/other/sub", withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        try FileManager.default.createSymbolicLink(atPath: root + "/alias", withDestinationPath: root + "/other/sub")
+        let resolved = try XCTUnwrap(realpath(root, nil))
+        defer { free(resolved) }
+        options = .make(mutatedProjectDirectory: URL(fileURLWithPath: root + "/alias/../run1"))
+
+        sut.start()
+
+        let expected = String(cString: resolved) + "/other/run1_muter_logs/"
+        XCTAssertTrue(fileManager.paths.first?.hasPrefix(expected) ?? false, "\(fileManager.paths)")
+    }
+
     func test_writesLogsNextToTheProjectByDefault() {
         fileManager.currentDirectoryPathToReturn = "/tmp/some/projectName"
 
