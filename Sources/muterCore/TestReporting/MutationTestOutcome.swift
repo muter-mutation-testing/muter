@@ -54,11 +54,18 @@ extension MutationTestOutcome {
             point = mutationPoint
             snapshot = mutationSnapshot
 
-            let splitTempFilePath = mutationPoint.filePath.split(separator: "/")
-            let tempProjectDirectoryName = mutatedProjectDirectoryURL.lastPathComponent
-            let numberOfDirectoriesToDrop = splitTempFilePath.map(String.init)
-                .firstIndex(of: tempProjectDirectoryName) ?? 0
-            let pathSuffix = splitTempFilePath.dropFirst(numberOfDirectoriesToDrop + 1).joined(separator: "/")
+            let pathSuffix: String
+            let mutatedRoot = mutatedProjectDirectoryURL.path + "/"
+            if mutationPoint.filePath.hasPrefix(mutatedRoot) {
+                // The whole prefix, not the folder's name: a chosen folder's name can repeat an ancestor's.
+                pathSuffix = String(mutationPoint.filePath.dropFirst(mutatedRoot.count))
+            } else {
+                let splitTempFilePath = mutationPoint.filePath.split(separator: "/")
+                let tempProjectDirectoryName = mutatedProjectDirectoryURL.lastPathComponent
+                let numberOfDirectoriesToDrop = splitTempFilePath.map(String.init)
+                    .firstIndex(of: tempProjectDirectoryName) ?? 0
+                pathSuffix = splitTempFilePath.dropFirst(numberOfDirectoriesToDrop + 1).joined(separator: "/")
+            }
             relativePath = pathSuffix
 
             originalProjectPath = originalProjectDirectoryUrl

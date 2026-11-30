@@ -20,6 +20,25 @@ final class MutationTestOutcomeTests: MuterTestCase {
         XCTAssertEqual(outcome.originalProjectPath, "/Users/user0/Code/ProjectDirectory/Subdirectory/file.swift")
     }
 
+    func test_pathMappingWhenAnAncestorHasTheMutatedFolderName() {
+        let mutationPoint = MutationPoint(
+            mutationOperatorId: .logicalOperator,
+            filePath: "/tmp/copies/copies/Subdirectory/file.swift",
+            position: .firstPosition
+        )
+
+        let outcome = MutationTestOutcome.Mutation.make(
+            testSuiteOutcome: .failed,
+            point: mutationPoint,
+            snapshot: .null,
+            originalProjectDirectoryUrl: URL(fileURLWithPath: "/Users/user0/Code/ProjectDirectory"),
+            mutatedProjectDirectoryURL: URL(fileURLWithPath: "/tmp/copies/copies")
+        )
+
+        XCTAssertEqual(outcome.originalProjectPath, "/Users/user0/Code/ProjectDirectory/Subdirectory/file.swift")
+        XCTAssertEqual(outcome.relativePath, "Subdirectory/file.swift")
+    }
+
     func test_pathMappingWhenPathsAreShallowlyNested() {
         let mutationPoint = MutationPoint(
             mutationOperatorId: .logicalOperator,
