@@ -106,6 +106,93 @@ final class ArithmeticOperatorReplacementTests: XCTestCase {
             2 * 3 + value // mutate: only +, because * has only literals
         }
 
+        func loop() -> UInt8 {
+            var sum: UInt8 = 0
+            for item in UInt8(0) ..< 1 {
+                sum += item // mutate: a loop variable, also over a literal range
+                sum += 1 // keep: a local variable and a literal in a loop
+            }
+            return sum
+        }
+
+        func loopOverALiteral() -> Int {
+            var product = 1
+            for divisor in [0] {
+                product *= divisor // mutate: a loop variable, also as the new divisor
+            }
+            return product
+        }
+
+        func loopOverPairs() -> UInt8 {
+            var sum: UInt8 = 0
+            for (first, second) in [(0, 1)] as [(UInt8, UInt8)] where first + 1 > 0 { // mutate: in a where clause
+                sum = first + second // mutate: loop variables
+            }
+            return sum
+        }
+
+        func loopOverOptionals() -> UInt8 {
+            var sum: UInt8 = 0
+            for case let item? in [0, nil] as [UInt8?] {
+                sum += item // mutate: a loop variable of a pattern
+            }
+            return sum
+        }
+
+        var loopInAProperty: UInt8 {
+            var sum: UInt8 = 0
+            for item in UInt8(0) ..< 1 {
+                sum += item // mutate: a loop variable in a computed property
+            }
+            return sum
+        }
+
+        func loopVariableThatChanges() -> UInt8 {
+            var sum: UInt8 = 0
+            for var item in UInt8(0) ..< 1 {
+                item = 0
+                sum = item + 1 // keep: the body resets the loop variable
+            }
+            return sum
+        }
+
+        func hiddenLoopVariable() -> UInt8 {
+            var sum: UInt8 = 0
+            for hidden in UInt8(0) ..< 1 {
+                if sum == hidden {
+                    let hidden: UInt8 = 10
+                    sum = hidden + 20 // keep: a local constant hides the loop variable
+                }
+            }
+            return sum
+        }
+
+        func loopOverALocal() -> Int {
+            var sum = 0
+            let count: UInt8 = 10
+            for count in 0 ..< (count + 20) { // keep: the sequence uses the local constant
+                sum = Int(count)
+            }
+            return sum
+        }
+
+        func afterTheLoop() -> UInt8 {
+            let item: UInt8 = 10
+            for item in UInt8(0) ..< 1 {
+                _ = item
+            }
+            return item + 20 // keep: not the loop variable
+        }
+
+        func whileLoop() -> UInt8 {
+            var index: UInt8 = 0
+            while index < 4 {
+                index = 0
+                index += 1 // keep: the compiler computes 0 - 1 and rejects it
+            }
+            return index
+        }
+
         func remainder(_ value: Int) -> Int {
             value % 3 // keep: no replacement for %
         }
@@ -173,7 +260,7 @@ final class ArithmeticOperatorReplacementTests: XCTestCase {
     func test_swapsEachOperatorForItsCounterpart() throws {
         let changes = Set(mutants(with: index).map { "\($0.snapshot.before) \($0.snapshot.after)" })
 
-        XCTAssertEqual(changes, ["+ -", "- +", "* /", "/ *", "+= -="])
+        XCTAssertEqual(changes, ["+ -", "- +", "* /", "/ *", "+= -=", "*= /="])
     }
 
     func test_withoutAnIndex_mutatesNothing() throws {
