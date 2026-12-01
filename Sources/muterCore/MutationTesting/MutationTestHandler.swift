@@ -58,6 +58,7 @@ private extension [MutationStep] {
     static let allSteps: [MutationStep] = [
         UpdateCheck(),
         LoadConfiguration(),
+        LockProject(),
         CreateMutatedProjectDirectoryURL(),
         PreviousRunCleanUp(),
         CopyProjectToTempDirectory(),
@@ -76,6 +77,7 @@ private extension [MutationStep] {
     static let testPlanSteps: [MutationStep] = [
         UpdateCheck(),
         LoadConfiguration(),
+        LockProject(),
         LoadMuterTestPlan(),
         BuildForTesting(),
         ProjectMappings(),
@@ -85,6 +87,7 @@ private extension [MutationStep] {
     static let createTestPlanSteps: [MutationStep] = [
         UpdateCheck(),
         LoadConfiguration(),
+        LockProject(),
         CreateMutatedProjectDirectoryURL(),
         PreviousRunCleanUp(),
         CopyProjectToTempDirectory(),

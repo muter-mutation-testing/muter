@@ -87,21 +87,22 @@ final class MutationTestHandlerTests: MuterTestCase {
     func test_allSteps() {
         sut = MutationTestHandler(options: .make())
 
-        XCTAssertEqual(sut.steps.count, 13)
+        XCTAssertEqual(sut.steps.count, 14)
 
         XCTAssertTypeEqual(sut.steps[safe: 0], UpdateCheck.self)
         XCTAssertTypeEqual(sut.steps[safe: 1], LoadConfiguration.self)
-        XCTAssertTypeEqual(sut.steps[safe: 2], CreateMutatedProjectDirectoryURL.self)
-        XCTAssertTypeEqual(sut.steps[safe: 3], PreviousRunCleanUp.self)
-        XCTAssertTypeEqual(sut.steps[safe: 4], CopyProjectToTempDirectory.self)
-        XCTAssertTypeEqual(sut.steps[safe: 5], DiscoverProjectCoverage.self)
-        XCTAssertTypeEqual(sut.steps[safe: 6], DiscoverSourceFiles.self)
-        XCTAssertTypeEqual(sut.steps[safe: 7], LoadSymbolIndex.self)
-        XCTAssertTypeEqual(sut.steps[safe: 8], DiscoverMutationPoints.self)
-        XCTAssertTypeEqual(sut.steps[safe: 9], GenerateSwapFilePaths.self)
-        XCTAssertTypeEqual(sut.steps[safe: 10], ApplySchemata.self)
-        XCTAssertTypeEqual(sut.steps[safe: 11], BuildForTesting.self)
-        XCTAssertTypeEqual(sut.steps[safe: 12], PerformMutationTesting.self)
+        XCTAssertTypeEqual(sut.steps[safe: 2], LockProject.self)
+        XCTAssertTypeEqual(sut.steps[safe: 3], CreateMutatedProjectDirectoryURL.self)
+        XCTAssertTypeEqual(sut.steps[safe: 4], PreviousRunCleanUp.self)
+        XCTAssertTypeEqual(sut.steps[safe: 5], CopyProjectToTempDirectory.self)
+        XCTAssertTypeEqual(sut.steps[safe: 6], DiscoverProjectCoverage.self)
+        XCTAssertTypeEqual(sut.steps[safe: 7], DiscoverSourceFiles.self)
+        XCTAssertTypeEqual(sut.steps[safe: 8], LoadSymbolIndex.self)
+        XCTAssertTypeEqual(sut.steps[safe: 9], DiscoverMutationPoints.self)
+        XCTAssertTypeEqual(sut.steps[safe: 10], GenerateSwapFilePaths.self)
+        XCTAssertTypeEqual(sut.steps[safe: 11], ApplySchemata.self)
+        XCTAssertTypeEqual(sut.steps[safe: 12], BuildForTesting.self)
+        XCTAssertTypeEqual(sut.steps[safe: 13], PerformMutationTesting.self)
     }
 
     func test_steps_whenSkipsCoverage() {
@@ -127,13 +128,14 @@ final class MutationTestHandlerTests: MuterTestCase {
             )
         )
 
-        XCTAssertEqual(sut.steps.count, 6)
+        XCTAssertEqual(sut.steps.count, 7)
         XCTAssertTypeEqual(sut.steps[safe: 0], UpdateCheck.self)
         XCTAssertTypeEqual(sut.steps[safe: 1], LoadConfiguration.self)
-        XCTAssertTypeEqual(sut.steps[safe: 2], LoadMuterTestPlan.self)
-        XCTAssertTypeEqual(sut.steps[safe: 3], BuildForTesting.self)
-        XCTAssertTypeEqual(sut.steps[safe: 4], ProjectMappings.self)
-        XCTAssertTypeEqual(sut.steps[safe: 5], PerformMutationTesting.self)
+        XCTAssertTypeEqual(sut.steps[safe: 2], LockProject.self)
+        XCTAssertTypeEqual(sut.steps[safe: 3], LoadMuterTestPlan.self)
+        XCTAssertTypeEqual(sut.steps[safe: 4], BuildForTesting.self)
+        XCTAssertTypeEqual(sut.steps[safe: 5], ProjectMappings.self)
+        XCTAssertTypeEqual(sut.steps[safe: 6], PerformMutationTesting.self)
     }
 
     func test_steps_whenMutateWithoutRunning() {
@@ -143,18 +145,19 @@ final class MutationTestHandlerTests: MuterTestCase {
             )
         )
 
-        XCTAssertEqual(sut.steps.count, 11)
+        XCTAssertEqual(sut.steps.count, 12)
         XCTAssertTypeEqual(sut.steps[safe: 0], UpdateCheck.self)
         XCTAssertTypeEqual(sut.steps[safe: 1], LoadConfiguration.self)
-        XCTAssertTypeEqual(sut.steps[safe: 2], CreateMutatedProjectDirectoryURL.self)
-        XCTAssertTypeEqual(sut.steps[safe: 3], PreviousRunCleanUp.self)
-        XCTAssertTypeEqual(sut.steps[safe: 4], CopyProjectToTempDirectory.self)
-        XCTAssertTypeEqual(sut.steps[safe: 5], DiscoverProjectCoverage.self)
-        XCTAssertTypeEqual(sut.steps[safe: 6], DiscoverSourceFiles.self)
-        XCTAssertTypeEqual(sut.steps[safe: 7], LoadSymbolIndex.self)
-        XCTAssertTypeEqual(sut.steps[safe: 8], DiscoverMutationPoints.self)
-        XCTAssertTypeEqual(sut.steps[safe: 9], ApplySchemata.self)
-        XCTAssertTypeEqual(sut.steps[safe: 10], CreateMuterTestPlan.self)
+        XCTAssertTypeEqual(sut.steps[safe: 2], LockProject.self)
+        XCTAssertTypeEqual(sut.steps[safe: 3], CreateMutatedProjectDirectoryURL.self)
+        XCTAssertTypeEqual(sut.steps[safe: 4], PreviousRunCleanUp.self)
+        XCTAssertTypeEqual(sut.steps[safe: 5], CopyProjectToTempDirectory.self)
+        XCTAssertTypeEqual(sut.steps[safe: 6], DiscoverProjectCoverage.self)
+        XCTAssertTypeEqual(sut.steps[safe: 7], DiscoverSourceFiles.self)
+        XCTAssertTypeEqual(sut.steps[safe: 8], LoadSymbolIndex.self)
+        XCTAssertTypeEqual(sut.steps[safe: 9], DiscoverMutationPoints.self)
+        XCTAssertTypeEqual(sut.steps[safe: 10], ApplySchemata.self)
+        XCTAssertTypeEqual(sut.steps[safe: 11], CreateMuterTestPlan.self)
     }
 
     private func assertStepsDoesNotContain(
