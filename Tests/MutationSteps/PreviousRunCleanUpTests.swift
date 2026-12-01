@@ -90,4 +90,29 @@ final class PreviousRunCleanUpTests: MuterTestCase {
         defer { close(secondRun) }
         XCTAssertNotEqual(flock(secondRun, LOCK_EX | LOCK_NB), 0)
     }
+
+    func test_keepsTheLockOutOfChildProcesses() async throws {
+        let project = FileManager.default.temporaryDirectory
+            .appendingPathComponent("PreviousRunCleanUpTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: project) }
+
+        fileManager.fileExistsToReturn = [false]
+        state.projectDirectoryURL = project
+
+        _ = try await sut.run(with: state)
+
+        var folder = stat()
+        XCTAssertEqual(stat(project.path, &folder), 0)
+        let openDescriptors = try FileManager.default.contentsOfDirectory(atPath: "/dev/fd").compactMap(Int32.init)
+        let descriptorsOnTheProject = openDescriptors.filter { descriptor in
+            var info = stat()
+            return fstat(descriptor, &info) == 0 && info.st_dev == folder.st_dev && info.st_ino == folder.st_ino
+        }
+
+        XCTAssertFalse(descriptorsOnTheProject.isEmpty)
+        for descriptor in descriptorsOnTheProject {
+            XCTAssertNotEqual(fcntl(descriptor, F_GETFD) & FD_CLOEXEC, 0)
+        }
+    }
 }
