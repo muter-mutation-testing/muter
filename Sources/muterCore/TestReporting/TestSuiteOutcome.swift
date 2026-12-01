@@ -73,6 +73,14 @@ extension TestSuiteOutcome {
         return .timeout
     }
 
+    /// The log shows that the test runner started the tests. XCTest prints `Test Suite '…' started` (or
+    /// `Test case '…' started` in xcodebuild's newer format), Swift Testing prints `Test run started`, and
+    /// xcodebuild prints `Testing started`.
+    static func testsStarted(in testLog: String) -> Bool {
+        ["Test Suite '", "Test Case '", "Test case '", "Test run started", "Testing started"]
+            .contains { testLog.contains($0) }
+    }
+
     private static func logContainsCrash(_ testLog: String) -> Bool {
         testLog.contains("Fatal error:") ||
             testLog.contains("Exited with unexpected signal code")

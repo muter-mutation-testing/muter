@@ -23,11 +23,17 @@ final class ProcessSpy: MuterProcess {
     /// Set to simulate a process that can't be launched at all — what `Foundation.Process.run()` throws
     /// when `executableURL` names a file that doesn't exist.
     var runError: Error?
+    /// Written to `standardOutput` when the process runs, like the output of a test command.
+    var outputOnRun: String?
     func run() throws {
         runCalled = true
 
         if let runError {
             throw runError
+        }
+
+        if let outputOnRun, let handle = standardOutput as? FileHandle {
+            try handle.write(contentsOf: Data(outputOnRun.utf8))
         }
     }
 

@@ -33,19 +33,24 @@ echo " > Creating a configuration file..."
 "$muterdir"/muter init
 cp ./muter.conf.yml "$samplesdir"/created_iOS_config.yml
 
-# `muter init` picks the simulator by name. A CI job can give a simulator that it started itself, so
-# that xcodebuild does not start one, and so that the runs do not depend on the devices of the machine.
+# `muter init` picks a simulator from the devices of the machine. It can pick one that xcodebuild cannot
+# use, and then each run waits a minute and fails. So the runs use the simulator in ACCEPTANCE_SIMULATOR,
+# which CI sets. Without it, the script uses its own simulator, "Muter Acceptance": an iPhone with the
+# newest iOS runtime. It creates the simulator once and keeps it for the next runs. It boots the
+# simulator first, so that xcodebuild does not start it during a mutant's test run.
+if [ -z "$ACCEPTANCE_SIMULATOR" ]; then
+    ACCEPTANCE_SIMULATOR="$(sh "$samplesdir"/../acceptanceSimulator.sh)"
+    if [ -n "$ACCEPTANCE_SIMULATOR" ] && [ "$(xcrun simctl list devices | grep -c "$ACCEPTANCE_SIMULATOR) (Booted)")" = 0 ]; then
+        shutdownSimulator="$ACCEPTANCE_SIMULATOR"
+    fi
+fi
 if [ -n "$ACCEPTANCE_SIMULATOR" ]; then
     echo " > Waiting for the simulator $ACCEPTANCE_SIMULATOR..."
     sed -i '' "s/platform=iOS Simulator,name=.*/platform=iOS Simulator,id=$ACCEPTANCE_SIMULATOR/" ./muter.conf.yml
     xcrun simctl bootstatus "$ACCEPTANCE_SIMULATOR" -b > /dev/null
+else
+    echo " > Muter Acceptance could not be created; the runs use the simulator that muter init picked."
 fi
-
-# The default timeout of a mutant is three times the baseline run, but at least 10 seconds. On a CI
-# machine, xcodebuild can wait longer than that before the tests start, and the mutant then counts as
-# killed, which changes the mutation score. No mutant of this project runs forever, and the
-# ProjectWithTimeout run checks the timeouts.
-printf 'mutationTestTimeout: 120\n' >> ./muter.conf.yml
 
 echo " > Running in CLI mode..."
 rm -rf ../ExampleApp_muter_logs 2>/dev/null
@@ -147,6 +152,11 @@ echo " > Running all operators command..."
 cd ../../..
 
 rm -rf "$workdir"
+
+# Shuts down the simulator only if this script booted it.
+if [ -n "$shutdownSimulator" ]; then
+    xcrun simctl shutdown "$shutdownSimulator" 2>/dev/null
+fi
 
 echo "Running tests..."
 

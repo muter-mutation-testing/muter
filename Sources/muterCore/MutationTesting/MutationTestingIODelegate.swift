@@ -97,6 +97,9 @@ struct MutationTestingDelegate: MutationTestingIODelegate {
         )
     }
 
+    /// A mutant's test run can hang before its tests start, for example while xcodebuild waits for the
+    /// simulator. The mutant did not cause that, so such a run is not a timeout of the mutant: Muter runs
+    /// the tests of the mutant once more, and reports a timeout only if the second run also times out.
     private func runTestSuite(
         withSchemata schemata: MutationSchema,
         using configuration: MuterConfiguration,
@@ -107,9 +110,49 @@ struct MutationTestingDelegate: MutationTestingIODelegate {
         outcome: TestSuiteOutcome,
         testLog: String
     ) {
+        let result = await runTestSuiteOnce(
+            withSchemata: schemata,
+            using: configuration,
+            savingResultsIntoFileNamed: fileName,
+            isBenchmark: isBenchmark,
+            workingDirectory: workingDirectory
+        )
+
+        guard result.outcome == .timeout, !TestSuiteOutcome.testsStarted(in: result.testLog) else {
+            return result
+        }
+
+        return await runTestSuiteOnce(
+            withSchemata: schemata,
+            using: configuration,
+            savingResultsIntoFileNamed: fileName,
+            isBenchmark: isBenchmark,
+            workingDirectory: workingDirectory,
+            logPrefix: Self.secondRunNote
+        )
+    }
+
+    static let secondRunNote =
+        "Muter ran the tests of this mutant again: the first run timed out before the tests started.\n\n"
+
+    private func runTestSuiteOnce(
+        withSchemata schemata: MutationSchema,
+        using configuration: MuterConfiguration,
+        savingResultsIntoFileNamed fileName: String,
+        isBenchmark: Bool,
+        workingDirectory: URL?,
+        logPrefix: String? = nil
+    ) async -> (
+        outcome: TestSuiteOutcome,
+        testLog: String
+    ) {
         do {
             let (testProcessFileHandle, testLogUrl) = try fileHandle(for: fileName)
             defer { try? testProcessFileHandle.close() }
+
+            if let logPrefix {
+                try testProcessFileHandle.write(contentsOf: Data(logPrefix.utf8))
+            }
 
             let process = try await testProcess(
                 with: configuration,

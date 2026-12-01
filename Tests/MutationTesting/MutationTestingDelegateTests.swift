@@ -179,6 +179,62 @@ final class MutationTestingDelegateTests: MuterTestCase {
         XCTAssertEqual(result.outcome, .timeout)
     }
 
+    func test_whenTestRunTimesOutBeforeTheTestsStart_thenRunsTheTestsAgain() async throws {
+        let configuration = MuterConfiguration(
+            executable: "/tmp/xcodebuild",
+            arguments: ["test"],
+            testSuiteTimeOut: 9
+        )
+        testingTimeOutExecutor.nextResults = [false, true]
+
+        let result = await sut.runTestSuite(
+            withSchemata: try MutationSchema.make(),
+            using: configuration,
+            savingResultsIntoFileNamed: "logFileName"
+        )
+
+        XCTAssertEqual(testingTimeOutExecutor.withTimeLimitCallCount, 2)
+        XCTAssertEqual(result.outcome, .passed)
+        XCTAssertTrue(result.testLog.hasPrefix(MutationTestingDelegate.secondRunNote), result.testLog)
+    }
+
+    func test_whenTheSecondRunAlsoTimesOutBeforeTheTestsStart_thenReportsTimeout() async throws {
+        let configuration = MuterConfiguration(
+            executable: "/tmp/xcodebuild",
+            arguments: ["test"],
+            testSuiteTimeOut: 9
+        )
+        testingTimeOutExecutor.shouldSucceed = false
+
+        let result = await sut.runTestSuite(
+            withSchemata: try MutationSchema.make(),
+            using: configuration,
+            savingResultsIntoFileNamed: "logFileName"
+        )
+
+        XCTAssertEqual(testingTimeOutExecutor.withTimeLimitCallCount, 2)
+        XCTAssertEqual(result.outcome, .timeout)
+    }
+
+    func test_whenTestRunTimesOutAfterTheTestsStart_thenReportsTimeoutWithoutRunningAgain() async throws {
+        let configuration = MuterConfiguration(
+            executable: "/tmp/swift",
+            arguments: ["test"],
+            testSuiteTimeOut: 9
+        )
+        testingTimeOutExecutor.shouldSucceed = false
+        process.outputOnRun = "Test Case '-[ProjectTests.LoopTests test]' started.\n"
+
+        let result = await sut.runTestSuite(
+            withSchemata: try MutationSchema.make(),
+            using: configuration,
+            savingResultsIntoFileNamed: "logFileName"
+        )
+
+        XCTAssertEqual(testingTimeOutExecutor.withTimeLimitCallCount, 1)
+        XCTAssertEqual(result.outcome, .timeout)
+    }
+
     func test_whenTestProcessCannotBeLaunched_thenTheFailureIsReportedAsTheLog() async throws {
         let configuration = MuterConfiguration(
             executable: "swift",
