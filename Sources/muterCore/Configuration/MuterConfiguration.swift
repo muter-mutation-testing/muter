@@ -280,20 +280,28 @@ extension MuterConfiguration {
             : testCommandArguments
     }
 
+    /// The `test` action. A `test` right after an option can be its value, as in `-scheme test`, so the
+    /// first one that does not follow an option is the action. When each one follows an option, as in
+    /// `-scheme test -quiet test`, it is the last one.
+    private func testActionIndex() -> Int? {
+        let arguments = testCommandArguments
+        let candidates = arguments.indices.filter { arguments[$0] == "test" }
+        return candidates.first { $0 == 0 || !arguments[$0 - 1].hasPrefix("-") } ?? candidates.last
+    }
+
     private func testArgumentsWithtDerivedData() -> [String] {
-        guard derivedDataArgumentIndex() == nil else {
+        guard let testArgsIndex = testActionIndex() else {
             return testCommandArguments
         }
-        
-        guard let testArgsIndex = indexOfArgument("test") else {
-            return testCommandArguments
-        }
-        
+
         var args = testCommandArguments
         args.remove(at: testArgsIndex)
-        args.append("-derivedDataPath")
-        args.append(defaultDerivedData)
-        
+
+        if derivedDataArgumentIndex() == nil {
+            args.append("-derivedDataPath")
+            args.append(defaultDerivedData)
+        }
+
         return args
     }
 }
