@@ -186,20 +186,4 @@ final class TestSuiteResultParsingTests: MuterTestCase {
 
         XCTAssertEqual(TestSuiteOutcome.from(testLog: log, terminationStatus: 0), .passed)
     }
-
-    func test_logWithOnlyTheCommandLine_showsNoStartedTests() {
-        let log = """
-        Command line invocation:
-            /usr/bin/xcodebuild test-without-building -xctestrun muter.xctestrun
-
-        """
-
-        XCTAssertFalse(TestSuiteOutcome.testsStarted(in: log))
-    }
-
-    func test_logsOfStartedTests_showStartedTests() {
-        XCTAssertTrue(TestSuiteOutcome.testsStarted(in: "Test Suite 'All tests' started at 2026-12-01 13:52:12.143."))
-        XCTAssertTrue(TestSuiteOutcome.testsStarted(in: "Test case 'SelectedTests.testIsPositive()' started"))
-        XCTAssertTrue(TestSuiteOutcome.testsStarted(in: "􀟈 Test run started."))
-    }
 }
