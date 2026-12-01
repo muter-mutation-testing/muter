@@ -122,8 +122,9 @@ enum ArithmeticOperatorReplacement {
         // MARK: - Values known only at run time
 
         /// Whether the operand uses a value that the compiler cannot compute at build time: a
-        /// parameter, `self`, or a property or function of the project. A literal, a local
-        /// constant or variable, and a system value such as `Int.max` may be computed at build time.
+        /// parameter, the variable of a `for` loop, `self`, or a property or function of the project.
+        /// A literal, another local constant or variable, and a system value such as `Int.max` may be
+        /// computed at build time.
         private func isKnownOnlyAtRunTime(_ operand: Operand) -> Bool {
             operand.tokens.contains { token in
                 switch token.tokenKind {
@@ -137,7 +138,7 @@ enum ArithmeticOperatorReplacement {
                         return isProjectValue(symbol)
                     }
                     // The index has no references to parameters and local values.
-                    return !reference.isMemberName && isParameter(name, at: token)
+                    return !reference.isMemberName && (isLoopVariable(name, at: token) || isParameter(name, at: token))
                 default:
                     return false
                 }
@@ -147,6 +148,27 @@ enum ArithmeticOperatorReplacement {
         private func isProjectValue(_ symbol: IndexSymbol) -> Bool {
             // A global constant can be computed at build time in `main.swift`.
             symbolIndex?.defines(symbol) == true && !symbol.kind.isType && symbol.kind != .variable
+        }
+
+        /// Whether `name` at `token` is the variable of a `for` loop around it. The compiler does not
+        /// compute it at build time, even when the loop is over literals. A `for var` does not count,
+        /// because the body can set it to a literal. Nor does a name that the loop also binds to
+        /// another local value, because Muter cannot tell which one the token uses.
+        private func isLoopVariable(_ name: String, at token: TokenSyntax) -> Bool {
+            var child = Syntax(token)
+            while let node = child.parent {
+                if node.isProtocol(DeclGroupSyntax.self) || node.is(SourceFileSyntax.self) {
+                    return false
+                }
+                if let loop = node.as(ForStmtSyntax.self),
+                   child.id == loop.body.id || child.id == loop.whereClause?.id,
+                   loop.constantNames.contains(name) {
+                    return !loop.body.bindsLocally(name)
+                }
+                child = node
+            }
+
+            return false
         }
 
         /// Whether `name` at `token` is a parameter of a function, initializer, subscript, accessor
@@ -314,6 +336,21 @@ private extension Syntax {
         var names = Set(descendants(IdentifierPatternSyntax.self).map(\.identifier.text))
         names.formUnion(descendants(ClosureCaptureSyntax.self).map(\.name.text))
         return names
+    }
+}
+
+private extension ForStmtSyntax {
+    /// The names that the loop binds to each element, none for a `for var`.
+    var constantNames: Set<String> {
+        let hasVariable = Syntax(pattern).descendants(ValueBindingPatternSyntax.self)
+            .contains { $0.bindingSpecifier.tokenKind == .keyword(.var) }
+        return hasVariable ? [] : Set(Syntax(pattern).descendants(IdentifierPatternSyntax.self).map(\.identifier.text))
+    }
+}
+
+private extension CodeBlockSyntax {
+    func bindsLocally(_ name: String) -> Bool {
+        Syntax(self).localNames.contains(name)
     }
 }
 
