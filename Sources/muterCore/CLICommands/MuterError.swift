@@ -11,6 +11,7 @@ public enum MuterError: Error, Equatable {
     case literal(reason: String)
     case removeProjectFromPreviousRunFailed(reason: String)
     case createTempDirectoryUrlFailed(reason: String)
+    case mutatedProjectInUse(path: String)
 }
 
 extension MuterError: CustomStringConvertible {
@@ -90,6 +91,12 @@ extension MuterError: CustomStringConvertible {
 
             ******************
             FileManager Error: \(reason)
+            """
+        case let .mutatedProjectInUse(path):
+            return """
+            Another Muter run is using \(path), so this run stopped and left it as it is.
+
+            Wait for that run to finish, or run Muter in a separate clone or worktree of the project.
             """
         }
     }
