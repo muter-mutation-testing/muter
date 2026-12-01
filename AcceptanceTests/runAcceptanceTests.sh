@@ -41,6 +41,12 @@ if [ -n "$ACCEPTANCE_SIMULATOR" ]; then
     xcrun simctl bootstatus "$ACCEPTANCE_SIMULATOR" -b > /dev/null
 fi
 
+# The default timeout of a mutant is three times the baseline run, but at least 10 seconds. On a CI
+# machine, xcodebuild can wait longer than that before the tests start, and the mutant then counts as
+# killed, which changes the mutation score. No mutant of this project runs forever, and the
+# ProjectWithTimeout run checks the timeouts.
+printf 'mutationTestTimeout: 120\n' >> ./muter.conf.yml
+
 echo " > Running in CLI mode..."
 rm -rf ../ExampleApp_muter_logs 2>/dev/null
 "$muterdir"/muter --skip-coverage --skip-update-check > "$samplesdir"/muters_output.txt 2>"$samplesdir"/muters_output.stderr.log
