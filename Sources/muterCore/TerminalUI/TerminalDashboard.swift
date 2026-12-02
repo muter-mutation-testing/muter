@@ -3,19 +3,21 @@ import Darwin
 import Darwin.ncurses
 import Foundation
 
-/// Proof of concept: a full-screen ncurses view of a mutation run, started with `muter run --tui`.
-///
-/// The dashboard listens to the notifications that the `Logger` also listens to, so the mutation steps
-/// do not change. It draws on the terminal through a copy of the standard output, and sends the standard
-/// output and standard error of Muter into a pipe. The lines that Muter prints go to the "Output" pane.
-/// When the run ends, the dashboard closes the screen and prints the report as usual.
-///
-/// The macOS SDK marks the ncurses functions as available from macOS 15. On older systems, `--tui` keeps
-/// the normal output.
 /// The write end of the pipe that the signal handler writes to. A signal handler can only call a few
 /// functions safely, so it writes the signal number, and a thread does the rest.
 private var signalPipeWriteEnd: Int32 = -1
 
+/// Proof of concept: a full-screen ncurses view of a mutation run, started with `muter run --tui`.
+///
+/// The screen has four panels: the logo, the project settings and the run data on the left, the progress
+/// and a running log on the right. The dashboard listens to the notifications that the `Logger` also
+/// listens to, so the mutation steps do not change. It draws on the terminal through a copy of the
+/// standard output, and sends the standard output and standard error of Muter into a pipe. The lines
+/// that Muter prints go to the running log. When the run ends, the dashboard closes the screen and prints
+/// the report as usual.
+///
+/// The macOS SDK marks the ncurses functions as available from macOS 15. On older systems, `--tui` keeps
+/// the normal output.
 @available(macOS 15, *)
 final class TerminalDashboard {
     /// The dashboard of this process, so that `atexit` can close the screen when Muter exits on an error.
@@ -23,6 +25,7 @@ final class TerminalDashboard {
 
     private let queue = DispatchQueue(label: "muter.terminal-dashboard")
     private let notificationCenter: NotificationCenter
+    private let options: Run.Options
 
     private var screen: OpaquePointer?
     private var terminalFile: UnsafeMutablePointer<FILE>?
@@ -40,7 +43,17 @@ final class TerminalDashboard {
     private var fileCount = 0
     private var testedMutants = 0
     private var outcomes: [TestSuiteOutcome: Int] = [:]
-    private var recentMutants: [(point: MutationPoint, outcome: TestSuiteOutcome)] = []
+    private var swiftFileCount: Int?
+    private var mutatedProjectPath: String?
+    private var configuration: MuterConfiguration?
+    private var configurationPath = ""
+    /// Muter changes its working directory to the mutated copy, so the project folder is kept at the start.
+    private let projectPath = FileManager.default.currentDirectoryPath
+    /// The running log: the lines that Muter prints, and a line for each tested mutant.
+    private var logEntries: [(text: String, color: Int16?)] = []
+    /// Muter prints its logo first. The running log starts after the line under it.
+    private var isPastBanner = false
+    private var logoLines: [[(text: String, color: Int16?)]] = []
     private let startDate = Date()
     private var mutantTestingStartDate: Date?
     private var outputLines: [String] = []
@@ -48,8 +61,9 @@ final class TerminalDashboard {
     /// `true` after the first `q`. A second `q` stops the run.
     private var isAskingToQuit = false
 
-    init(notificationCenter: NotificationCenter) {
+    init(notificationCenter: NotificationCenter, options: Run.Options) {
         self.notificationCenter = notificationCenter
+        self.options = options
     }
 
     /// Opens the dashboard. Returns `false`, and changes nothing, when the standard output is not a
@@ -84,7 +98,10 @@ final class TerminalDashboard {
             init_pair(Color.buildError, Int16(COLOR_MAGENTA), -1)
             init_pair(Color.title, Int16(COLOR_BLACK), Int16(COLOR_CYAN))
             init_pair(Color.dim, Int16(COLOR_CYAN), -1)
+            init_pair(Color.border, Int16(COLOR_BLUE), -1)
         }
+        logoLines = Self.logo()
+        loadConfiguration()
 
         nodelay(stdscr, true)
         captureOutput()
@@ -226,19 +243,37 @@ final class TerminalDashboard {
         let parts = (partialOutputLine + text).split(separator: "\n", omittingEmptySubsequences: false)
         partialOutputLine = String(parts.last ?? "")
         // The dashboard shows the progress, so the lines of the text progress bar are left out.
-        outputLines.append(contentsOf: parts.dropLast().map { Self.withoutEscapeSequences(String($0)) }.filter {
+        let lines = parts.dropLast().map { Self.withoutEscapeSequences(String($0)) }.filter {
             !$0.hasPrefix("Inserting mutant") && !$0.hasPrefix("Percentage complete")
-        })
+        }
+        outputLines.append(contentsOf: lines)
         if outputLines.count > 2000 {
             outputLines.removeFirst(outputLines.count - 2000)
+        }
+
+        for line in lines {
+            if !isPastBanner {
+                isPastBanner = line.hasPrefix("+-----") && line.hasSuffix("-----+")
+                continue
+            }
+            let text = Self.oneCellWide(line)
+            if !text.isEmpty, text != "+-----------------+" {
+                appendLog(text, color: nil)
+            }
         }
     }
 
     private func observeMutationTesting() {
         let handlers: [(Notification.Name, (Notification) -> Void)] = [
             (.projectCopyStarted, { [unowned self] _ in phase = "Copying the project" }),
+            (.projectCopyFinished, { [unowned self] notification in
+                mutatedProjectPath = notification.object as? String
+            }),
             (.projectCoverageDiscoveryStarted, { [unowned self] _ in phase = "Gathering coverage" }),
             (.sourceFileDiscoveryStarted, { [unowned self] _ in phase = "Discovering Swift files" }),
+            (.sourceFileDiscoveryFinished, { [unowned self] notification in
+                swiftFileCount = (notification.object as? [String])?.count
+            }),
             (.mutationsDiscoveryStarted, { [unowned self] _ in phase = "Finding mutants" }),
             (.mutationsDiscoveryFinished, { [unowned self] notification in
                 let mappings = notification.object as? [SchemataMutationMapping] ?? []
@@ -255,7 +290,13 @@ final class TerminalDashboard {
                 guard let mutation = notification.object as? MutationTestOutcome.Mutation else { return }
                 testedMutants += 1
                 outcomes[mutation.testSuiteOutcome, default: 0] += 1
-                recentMutants.append((mutation.point, mutation.testSuiteOutcome))
+                let (symbol, color) = Self.style(of: mutation.testSuiteOutcome)
+                let location = "\(mutation.point.fileName):\(mutation.point.position.line)"
+                let result = Self.shortResult(of: mutation.testSuiteOutcome).padding(toLength: 11, withPad: " ", startingAt: 0)
+                appendLog(
+                    "\(symbol) \(result)\(location)  \(mutation.point.mutationOperatorId.rawValue)",
+                    color: color
+                )
             }),
             (.baselineTestFailed, { [unowned self] _ in phase = "The baseline run failed" }),
             (.mutationTestingFinished, { [unowned self] _ in phase = "Finished" }),
@@ -280,108 +321,286 @@ final class TerminalDashboard {
 
         let rows = Int(LINES)
         let columns = Int(COLS)
-        var row = 0
-
-        // Title bar.
-        with(Color.title, bold: true) {
-            write(row, 0, String(repeating: " ", count: columns))
-            write(row, 1, "Muter \(version)  mutation testing")
-            let elapsed = "elapsed \(Self.duration(Date().timeIntervalSince(startDate)))"
-            write(row, max(0, columns - elapsed.count - 1), elapsed)
+        guard rows >= 24, columns >= 90 else {
+            write(0, 0, "Make the terminal at least 90 x 24 for the Muter dashboard (now \(columns) x \(rows)).")
+            write(1, 0, "q quit")
+            refresh()
+            return
         }
-        row += 2
 
-        write(row, 2, "Step:")
-        with(nil, bold: true) { write(row, 11, phase) }
+        // The layout of the sketch: logo and project on the left, progress and running log on the right.
+        let divider = max(56, columns * 2 / 5)
+        let logo = rows >= 44 ? logoLines : Array(logoLines.suffix(5))
+        let logoBottom = 1 + logo.count + 3
+        let progressBottom = 8
+
+        drawFrame(rows: rows, columns: columns, divider: divider, logoBottom: logoBottom, progressBottom: progressBottom)
+        drawLogo(logo, top: 1, left: 1, width: divider - 1)
+        drawProject(top: logoBottom + 1, bottom: rows - 2, left: 2, width: divider - 3)
+        drawProgress(top: 1, left: divider + 2, width: columns - divider - 4)
+        drawLog(top: progressBottom + 1, bottom: rows - 2, left: divider + 2, width: columns - divider - 4)
+        drawFooter(row: rows - 1, columns: columns)
+        refresh()
+    }
+
+    private func drawFrame(rows: Int, columns: Int, divider: Int, logoBottom: Int, progressBottom: Int) {
+        let line = { (count: Int) in String(repeating: "─", count: max(0, count)) }
+        with(Color.border, bold: false) {
+            write(0, 0, "┌" + line(divider - 1) + "┬" + line(columns - divider - 2) + "┐")
+            for row in 1 ..< rows - 1 {
+                write(row, 0, "│")
+                write(row, divider, "│")
+                write(row, columns - 1, "│")
+            }
+            write(rows - 1, 0, "└" + line(divider - 1) + "┴" + line(columns - divider - 2) + "┘")
+            write(logoBottom, 0, "├" + line(divider - 1) + "┤")
+            write(progressBottom, divider, "├" + line(columns - divider - 2) + "┤")
+        }
+        title("Progress", row: 0, column: divider + 2)
+        title("Project", row: logoBottom, column: 2)
+        title("Running log", row: progressBottom, column: divider + 2)
+
+        let elapsed = " elapsed \(Self.duration(Date().timeIntervalSince(startDate))) "
+        with(Color.dim, bold: false) { write(0, columns - elapsed.count - 2, elapsed) }
+    }
+
+    private func title(_ text: String, row: Int, column: Int) {
+        with(Color.dim, bold: true) { write(row, column, " \(text) ") }
+    }
+
+    private func drawLogo(_ logo: [[(text: String, color: Int16?)]], top: Int, left: Int, width: Int) {
+        let logoWidth = logo.map { $0.reduce(0) { $0 + $1.text.count } }.max() ?? 0
+        let start = left + max(0, (width - logoWidth) / 2)
+        for (index, segments) in logo.enumerated() {
+            var column = start
+            for segment in segments {
+                with(segment.color, bold: false) { write(top + index, column, segment.text) }
+                column += segment.text.count
+            }
+        }
+        let caption = "Muter \(version) · mutation testing for Swift"
+        with(nil, bold: true) { write(top + logo.count + 1, left + max(0, (width - caption.count) / 2), caption) }
+    }
+
+    private func drawProject(top: Int, bottom: Int, left: Int, width: Int) {
+        var row = top
+        func field(_ label: String, _ value: String, color: Int16? = nil, bold: Bool = false) {
+            guard row <= bottom else { return }
+            with(Color.dim, bold: false) { write(row, left, label) }
+            let valueWidth = width - 15
+            let lines = Self.wrap(value, width: valueWidth)
+            for (index, line) in lines.enumerated() where row <= bottom {
+                with(color, bold: bold) { write(row, left + 15, index == 0 ? line : line) }
+                if index < lines.count - 1 { row += 1 }
+            }
+            row += 1
+        }
+        func heading(_ text: String) {
+            guard row <= bottom else { return }
+            with(nil, bold: true) { write(row, left, text) }
+            row += 1
+        }
+
+        let valueWidth = width - 15
+        field("Folder", Self.shortened(projectPath, width: valueWidth))
+        field("Configuration", Self.shortened(configurationPath, width: valueWidth))
+        if let configuration {
+            let executable = URL(fileURLWithPath: configuration.testCommandExecutable).lastPathComponent
+            field("Test command", ([executable] + configuration.testCommandArguments).joined(separator: " "))
+            field("Build system", configuration.buildSystem.rawValue)
+            field(
+                "Timeout",
+                configuration.testSuiteTimeout.map { "\(Self.number($0)) s for each mutant" }
+                    ?? "3 x the baseline run, at least 10 s"
+            )
+            field("Workers", "\(configuration.mutationTestWorkers ?? 1)")
+            field("Excluded", "\(configuration.excludeFileList.count) paths, \(configuration.excludeCallList.count) calls")
+        } else {
+            field("Test command", "could not read the configuration")
+        }
+        field("Operators", options.mutationOperatorsList.count == MutationOperator.Id.allCases.count
+            ? "all \(options.mutationOperatorsList.count)"
+            : options.mutationOperatorsList.map(\.rawValue).joined(separator: ", "))
+        field("Coverage", options.skipCoverage ? "skipped" : "used to choose files")
+        if let mutatedProjectPath {
+            field("Mutated copy", Self.shortened(mutatedProjectPath, width: valueWidth))
+        }
+
         row += 1
+        heading("This run")
+        if let swiftFileCount {
+            field("Swift files", "\(swiftFileCount)")
+        }
+        if mutantCount > 0 {
+            field("Mutants", "\(mutantCount) in \(fileCount) files")
+        }
+        field("Started", DateFormatter.localizedString(from: startDate, dateStyle: .none, timeStyle: .medium))
+        if let mutantTestingStartDate, testedMutants > 0 {
+            let average = Date().timeIntervalSince(mutantTestingStartDate) / Double(testedMutants)
+            field("Each mutant", "about \(Self.number(average)) s")
+        }
+    }
 
-        // Progress bar.
+    private func drawProgress(top: Int, left: Int, width: Int) {
+        with(nil, bold: true) { write(top, left, phase) }
+
         let fraction = mutantCount == 0 ? 0 : Double(testedMutants) / Double(mutantCount)
-        let barWidth = max(10, min(60, columns - 40))
+        let barWidth = max(10, width)
         let filled = Int(Double(barWidth) * fraction)
-        write(row, 2, "Mutants:")
-        write(row, 11, "[")
-        with(Color.killed, bold: false) { write(row, 12, String(repeating: "█", count: filled)) }
-        with(Color.dim, bold: false) { write(row, 12 + filled, String(repeating: "░", count: barWidth - filled)) }
-        write(row, 12 + barWidth, "]")
-        write(row, 14 + barWidth, "\(testedMutants)/\(mutantCount)  \(Int(fraction * 100))%  \(estimate())")
-        row += 2
+        with(Color.killed, bold: false) { write(top + 2, left, String(repeating: "█", count: filled)) }
+        with(Color.dim, bold: false) { write(top + 2, left + filled, String(repeating: "░", count: barWidth - filled)) }
+        write(top + 3, left, "\(testedMutants) of \(mutantCount) mutants  \(Int(fraction * 100))%")
+        let estimate = estimate()
+        write(top + 3, left + width - estimate.count, estimate)
 
-        // Counters.
         let killed = (outcomes[.failed] ?? 0) + (outcomes[.runtimeError] ?? 0)
         let counters: [(String, Int, Int16?)] = [
-            ("Killed", killed, Color.killed),
-            ("Survived", outcomes[.passed] ?? 0, Color.survived),
-            ("Timed out", outcomes[.timeout] ?? 0, Color.timeout),
-            ("Build errors", outcomes[.buildError] ?? 0, Color.buildError),
+            ("killed", killed, Color.killed),
+            ("survived", outcomes[.passed] ?? 0, Color.survived),
+            ("timed out", outcomes[.timeout] ?? 0, Color.timeout),
+            ("build errors", outcomes[.buildError] ?? 0, Color.buildError),
         ]
-        var column = 2
+        var column = left
         for (title, count, color) in counters {
-            let text = "\(title): \(count)"
-            with(color, bold: true) { write(row, column, text) }
-            column += text.count + 4
+            let text = "\(count) \(title)"
+            with(color, bold: true) { write(top + 5, column, text) }
+            column += text.count + 3
         }
         let detected = killed + (outcomes[.timeout] ?? 0)
         let scored = detected + (outcomes[.passed] ?? 0)
         if scored > 0 {
-            with(nil, bold: true) { write(row, column, "Score: \(detected * 100 / scored)%") }
+            let score = "score \(detected * 100 / scored)%"
+            with(nil, bold: true) { write(top, left + width - score.count, score) }
         }
-        row += 2
+    }
 
-        // Mutants, newest first, and the output of Muter, in the rest of the screen.
-        let remaining = rows - row - 2 // The last row is the footer.
-        let mutantRows = max(3, remaining / 2)
-        let outputRows = max(0, remaining - mutantRows - 1)
-
-        with(Color.dim, bold: true) { write(row, 2, "Tested mutants (\(fileCount) files)") }
-        row += 1
-        for (point, outcome) in recentMutants.suffix(mutantRows - 1).reversed() {
-            let (symbol, color) = Self.style(of: outcome)
-            with(color, bold: true) { write(row, 2, symbol) }
-            let location = "\(point.fileName):\(point.position.line)"
-            write(row, 5, location)
-            write(row, 50, point.mutationOperatorId.rawValue)
-            with(color, bold: false) { write(row, 82, outcome.asMutationTestOutcome) }
-            row += 1
+    /// The newest lines that fit. A long line continues on the next rows, two spaces in.
+    private func drawLog(top: Int, bottom: Int, left: Int, width: Int) {
+        let height = max(0, bottom - top + 1)
+        var rows: [(text: String, color: Int16?)] = []
+        for entry in logEntries.reversed() {
+            let wrapped = Self.wrap(entry.text, width: width, indent: 2)
+            rows.insert(contentsOf: wrapped.map { ($0, entry.color) }, at: 0)
+            if rows.count >= height { break }
         }
-
-        row = rows - outputRows - 2 // Above the footer.
-        with(Color.dim, bold: true) { write(row, 2, "Output") }
-        for line in paneLines().suffix(outputRows) {
-            row += 1
-            write(row, 2, line)
+        for (index, line) in rows.suffix(height).enumerated() {
+            with(line.color, bold: false) { write(top + index, left, line.text) }
         }
-
-        drawFooter(row: rows - 1, columns: columns)
-        refresh()
     }
 
     private func drawFooter(row: Int, columns: Int) {
         if isAskingToQuit {
             with(Color.title, bold: true) {
-                write(row, 0, String(repeating: " ", count: columns))
-                write(row, 1, "Stop the run? Press q again to stop, any other key to go on.")
+                write(row, 2, " Stop the run? Press q again to stop, any other key to go on. ")
             }
         } else {
-            with(Color.dim, bold: false) { write(row, 2, "q quit") }
+            with(Color.dim, bold: false) { write(row, 2, " q quit ") }
         }
     }
 
-    /// The lines of the "Output" pane: no logo, no empty lines, and only characters one cell wide.
-    /// ncurses counts each character as one cell. An emoji takes two cells on the terminal, and a
-    /// combining mark takes none, so the text after it would be in the wrong place.
-    private func paneLines() -> [String] {
-        let endOfBanner = outputLines.firstIndex { $0.hasPrefix("+-----") && $0.hasSuffix("-----+") }
-        let lines = endOfBanner.map { outputLines[($0 + 1)...] } ?? outputLines[...]
-        return lines
-            .map { line in
-                String(String.UnicodeScalarView(line.unicodeScalars.filter { scalar in
-                    !scalar.properties.isEmojiPresentation &&
-                        scalar.properties.generalCategory != .nonspacingMark &&
-                        scalar.value != 0xFE0F
-                })).trimmingCharacters(in: .whitespaces)
+    private func appendLog(_ text: String, color: Int16?) {
+        logEntries.append((text, color))
+        if logEntries.count > 1000 {
+            logEntries.removeFirst(logEntries.count - 1000)
+        }
+    }
+
+    private func loadConfiguration() {
+        let base = options.configurationURL?.path ?? projectPath
+        configurationPath = base.hasSuffix(MuterConfiguration.extension)
+            ? base
+            : "\(base)/\(MuterConfiguration.fileNameWithExtension)"
+        configuration = FileManager.default.contents(atPath: configurationPath)
+            .flatMap { try? MuterConfiguration(from: $0) }
+    }
+
+    /// Muter's logo, with the colors of its escape sequences. Each segment keeps the 256-color index of
+    /// the logo as a color pair, or a basic color when the terminal has fewer colors.
+    private static func logo() -> [[(text: String, color: Int16?)]] {
+        var pairs: [Int: Int16] = [:]
+        func pair(for color: Int) -> Int16? {
+            guard has_colors() else { return nil }
+            if let existing = pairs[color] { return existing }
+            let number = Int16(20 + pairs.count)
+            let foreground: Int16 = COLORS >= 256
+                ? Int16(color)
+                : Int16([196: COLOR_RED, 59: COLOR_WHITE, 145: COLOR_WHITE][color] ?? COLOR_GREEN)
+            init_pair(number, foreground, -1)
+            pairs[color] = number
+            return number
+        }
+
+        return muterLogoForTerminal.split(separator: "\n", omittingEmptySubsequences: false).map { line in
+            var segments: [(text: String, color: Int16?)] = []
+            var color: Int16?
+            for (index, part) in line.components(separatedBy: "\u{1B}[").enumerated() {
+                var text = part
+                if index > 0, let end = part.firstIndex(of: "m") {
+                    let code = part[..<end]
+                    if code.hasPrefix("38;5;"), let value = Int(code.dropFirst(5)) {
+                        color = value == 16 ? nil : pair(for: value)
+                    } else if code == "0" {
+                        color = nil
+                    }
+                    text = String(part[part.index(after: end)...])
+                }
+                let cleaned = oneCellWide(text, trimming: false)
+                if !cleaned.isEmpty {
+                    segments.append((cleaned, color))
+                }
             }
-            .filter { !$0.isEmpty }
+            return segments
+        }
+        .filter { segments in !segments.allSatisfy { $0.text.trimmingCharacters(in: .whitespaces).isEmpty } }
+    }
+
+    /// Only characters one cell wide. ncurses counts each character as one cell. An emoji takes two cells
+    /// on the terminal, and a combining mark takes none, so the text after it would be in the wrong place.
+    private static func oneCellWide(_ line: String, trimming: Bool = true) -> String {
+        let text = String(String.UnicodeScalarView(line.unicodeScalars.filter { scalar in
+            !scalar.properties.isEmojiPresentation &&
+                scalar.properties.generalCategory != .nonspacingMark &&
+                scalar.value != 0xFE0F
+        }))
+        return trimming ? text.trimmingCharacters(in: .whitespaces) : text
+    }
+
+    private static func wrap(_ text: String, width: Int, indent: Int = 0) -> [String] {
+        guard width > 0, text.count > width else { return [text] }
+        if indent > 0 {
+            let first = wrap(text, width: width)
+            guard first.count > 1 else { return first }
+            let rest = wrap(first.dropFirst().joined(separator: " "), width: width - indent)
+            return [first[0]] + rest.map { String(repeating: " ", count: indent) + $0 }
+        }
+        var lines: [String] = []
+        var current = ""
+        for word in text.split(separator: " ") {
+            if current.isEmpty {
+                current = String(word)
+            } else if current.count + 1 + word.count <= width {
+                current += " " + word
+            } else {
+                lines.append(current)
+                current = String(word)
+            }
+        }
+        lines.append(current)
+        return lines.flatMap { line in
+            stride(from: 0, to: line.count, by: width).map { start in
+                String(line.dropFirst(start).prefix(width))
+            }
+        }
+    }
+
+    private static func shortened(_ path: String, width: Int) -> String {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let path = path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
+        return path.count <= width ? path : "…" + path.suffix(max(0, width - 1))
+    }
+
+    private static func number(_ value: Double) -> String {
+        value.rounded() == value ? "\(Int(value))" : String(format: "%.1f", value)
     }
 
     private func estimate() -> String {
@@ -426,6 +645,17 @@ final class TerminalDashboard {
         }
     }
 
+    private static func shortResult(of outcome: TestSuiteOutcome) -> String {
+        switch outcome {
+        case .failed, .runtimeError: return "killed"
+        case .passed: return "survived"
+        case .timeout: return "timed out"
+        case .buildError: return "build error"
+        case .noCoverage: return "no coverage"
+        case .ignored: return "ignored"
+        }
+    }
+
     private static func duration(_ seconds: TimeInterval) -> String {
         let total = Int(seconds)
         return total >= 60 ? "\(total / 60)m \(total % 60)s" : "\(total)s"
@@ -444,6 +674,7 @@ final class TerminalDashboard {
         static let buildError: Int16 = 4
         static let title: Int16 = 5
         static let dim: Int16 = 6
+        static let border: Int16 = 7
     }
 
     /// `A_BOLD` is a C macro that Swift does not import.

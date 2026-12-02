@@ -45,7 +45,7 @@ struct Run: RunCommand {
 
         #if os(macOS)
         if self.options.terminalUI, #available(macOS 15, *) {
-            TerminalDashboard(notificationCenter: current.notificationCenter).start()
+            TerminalDashboard(notificationCenter: current.notificationCenter, options: options).start()
         }
         defer {
             if #available(macOS 15, *) { TerminalDashboard.stop() }
