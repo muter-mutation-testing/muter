@@ -321,44 +321,112 @@ final class TerminalDashboard {
 
         let rows = Int(LINES)
         let columns = Int(COLS)
-        guard rows >= 24, columns >= 90 else {
-            write(0, 0, "Make the terminal at least 90 x 24 for the Muter dashboard (now \(columns) x \(rows)).")
+        let layout = Layout(rows: rows, columns: columns, logoHeight: logoLines.count)
+
+        switch layout {
+        case .tooSmall:
+            write(0, 0, "Make the terminal at least \(Layout.minimumColumns) x \(Layout.minimumRows) for the Muter dashboard (now \(columns) x \(rows)).")
             write(1, 0, "q quit")
-            refresh()
-            return
+
+        case .oneColumn:
+            let progressBottom = 8
+            drawFrame(rows: rows, columns: columns, divider: nil, logoBottom: nil, progressBottom: progressBottom)
+            drawProgress(top: 1, left: 2, width: columns - 4)
+            drawLog(top: progressBottom + 1, bottom: rows - 2, left: 2, width: columns - 4)
+            drawFooter(row: rows - 1, columns: columns)
+
+        case let .twoColumns(divider, logo):
+            let lines: [[(text: String, color: Int16?)]] = switch logo {
+            case .full: logoLines
+            case .lettersOnly: Array(logoLines.suffix(Layout.letterRows))
+            case .hidden: []
+            }
+            let logoBottom = lines.isEmpty ? nil : 1 + lines.count + 3
+            let progressBottom = 8
+            drawFrame(rows: rows, columns: columns, divider: divider, logoBottom: logoBottom, progressBottom: progressBottom)
+            if !lines.isEmpty {
+                drawLogo(lines, top: 1, left: 1, width: divider - 1)
+            }
+            drawProject(top: (logoBottom ?? 0) + 1, bottom: rows - 2, left: 2, width: divider - 3)
+            drawProgress(top: 1, left: divider + 2, width: columns - divider - 4)
+            drawLog(top: progressBottom + 1, bottom: rows - 2, left: divider + 2, width: columns - divider - 4)
+            drawFooter(row: rows - 1, columns: columns)
         }
-
-        // The layout of the sketch: logo and project on the left, progress and running log on the right.
-        let divider = max(56, columns * 2 / 5)
-        let logo = rows >= 44 ? logoLines : Array(logoLines.suffix(5))
-        let logoBottom = 1 + logo.count + 3
-        let progressBottom = 8
-
-        drawFrame(rows: rows, columns: columns, divider: divider, logoBottom: logoBottom, progressBottom: progressBottom)
-        drawLogo(logo, top: 1, left: 1, width: divider - 1)
-        drawProject(top: logoBottom + 1, bottom: rows - 2, left: 2, width: divider - 3)
-        drawProgress(top: 1, left: divider + 2, width: columns - divider - 4)
-        drawLog(top: progressBottom + 1, bottom: rows - 2, left: divider + 2, width: columns - divider - 4)
-        drawFooter(row: rows - 1, columns: columns)
         refresh()
     }
 
-    private func drawFrame(rows: Int, columns: Int, divider: Int, logoBottom: Int, progressBottom: Int) {
+    /// What the dashboard shows at a terminal size. It is chosen again at each draw, so the layout follows
+    /// a resize of the terminal: first the logo goes, then its letters, then the left column.
+    private enum Layout {
+        enum Logo { case full, lettersOnly, hidden }
+
+        case tooSmall
+        /// Progress and running log only.
+        case oneColumn
+        /// Logo and project on the left of `divider`, progress and running log on the right.
+        case twoColumns(divider: Int, logo: Logo)
+
+        static let minimumColumns = 50
+        static let minimumRows = 12
+        /// The rows of the "MUTER" letters at the end of the logo.
+        static let letterRows = 5
+        static let logoWidth = 50
+        /// The project panel needs about this many rows to show its settings.
+        static let projectRows = 14
+
+        init(rows: Int, columns: Int, logoHeight: Int) {
+            guard rows >= Self.minimumRows, columns >= Self.minimumColumns else {
+                self = .tooSmall
+                return
+            }
+            guard columns >= 100, rows >= 20 else {
+                self = .oneColumn
+                return
+            }
+
+            let divider = max(56, columns * 2 / 5)
+            // Inside the borders, a logo takes its rows, a blank row, the caption, a blank row and a divider.
+            let rowsInside = rows - 2
+            let logoFits = divider - 1 >= Self.logoWidth + 2
+            let logo: Logo = if logoFits, rowsInside - (logoHeight + 4) >= Self.projectRows {
+                .full
+            } else if logoFits, rowsInside - (Self.letterRows + 4) >= Self.projectRows {
+                .lettersOnly
+            } else {
+                .hidden
+            }
+            self = .twoColumns(divider: divider, logo: logo)
+        }
+    }
+
+    private func drawFrame(rows: Int, columns: Int, divider: Int?, logoBottom: Int?, progressBottom: Int) {
         let line = { (count: Int) in String(repeating: "─", count: max(0, count)) }
+        let right = divider ?? 0
         with(Color.border, bold: false) {
-            write(0, 0, "┌" + line(divider - 1) + "┬" + line(columns - divider - 2) + "┐")
+            if let divider {
+                write(0, 0, "┌" + line(divider - 1) + "┬" + line(columns - divider - 2) + "┐")
+                write(rows - 1, 0, "└" + line(divider - 1) + "┴" + line(columns - divider - 2) + "┘")
+            } else {
+                write(0, 0, "┌" + line(columns - 2) + "┐")
+                write(rows - 1, 0, "└" + line(columns - 2) + "┘")
+            }
             for row in 1 ..< rows - 1 {
                 write(row, 0, "│")
-                write(row, divider, "│")
+                if let divider { write(row, divider, "│") }
                 write(row, columns - 1, "│")
             }
-            write(rows - 1, 0, "└" + line(divider - 1) + "┴" + line(columns - divider - 2) + "┘")
-            write(logoBottom, 0, "├" + line(divider - 1) + "┤")
-            write(progressBottom, divider, "├" + line(columns - divider - 2) + "┤")
+            if let logoBottom, let divider {
+                write(logoBottom, 0, "├" + line(divider - 1) + "┤")
+            }
+            write(progressBottom, right, "├" + line(columns - right - 2) + "┤")
         }
-        title("Progress", row: 0, column: divider + 2)
-        title("Project", row: logoBottom, column: 2)
-        title("Running log", row: progressBottom, column: divider + 2)
+        if divider == nil {
+            title("Muter \(version) · Progress", row: 0, column: 2)
+        } else {
+            title("Progress", row: 0, column: right + 2)
+            title(logoBottom == nil ? "Muter \(version) · Project" : "Project", row: logoBottom ?? 0, column: 2)
+        }
+        title("Running log", row: progressBottom, column: right + 2)
 
         let elapsed = " elapsed \(Self.duration(Date().timeIntervalSince(startDate))) "
         with(Color.dim, bold: false) { write(0, columns - elapsed.count - 2, elapsed) }
@@ -397,7 +465,7 @@ final class TerminalDashboard {
         }
         func heading(_ text: String) {
             guard row <= bottom else { return }
-            with(nil, bold: true) { write(row, left, text) }
+            with(Color.dim, bold: true) { write(row, left, text) }
             row += 1
         }
 
