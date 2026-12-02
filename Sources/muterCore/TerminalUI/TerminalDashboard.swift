@@ -159,7 +159,10 @@ final class TerminalDashboard {
     private func appendOutput(_ text: String) {
         let parts = (partialOutputLine + text).split(separator: "\n", omittingEmptySubsequences: false)
         partialOutputLine = String(parts.last ?? "")
-        outputLines.append(contentsOf: parts.dropLast().map { Self.withoutEscapeSequences(String($0)) })
+        // The dashboard shows the progress, so the lines of the text progress bar are left out.
+        outputLines.append(contentsOf: parts.dropLast().map { Self.withoutEscapeSequences(String($0)) }.filter {
+            !$0.hasPrefix("Inserting mutant") && !$0.hasPrefix("Percentage complete")
+        })
         if outputLines.count > 2000 {
             outputLines.removeFirst(outputLines.count - 2000)
         }
@@ -336,6 +339,7 @@ final class TerminalDashboard {
     private static func withoutEscapeSequences(_ line: String) -> String {
         line.replacingOccurrences(of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression)
             .replacingOccurrences(of: "\r", with: "")
+            .replacingOccurrences(of: "\u{1B}", with: "")
     }
 
     private enum Color {
