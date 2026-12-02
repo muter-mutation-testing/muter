@@ -530,9 +530,11 @@ final class TerminalDashboard {
             return number
         }
 
+        // A color holds until the next escape sequence, also on the next lines: the letters of the logo
+        // set red once, on their first line.
+        var color: Int16?
         return muterLogoForTerminal.split(separator: "\n", omittingEmptySubsequences: false).map { line in
             var segments: [(text: String, color: Int16?)] = []
-            var color: Int16?
             for (index, part) in line.components(separatedBy: "\u{1B}[").enumerated() {
                 var text = part
                 if index > 0, let end = part.firstIndex(of: "m") {
