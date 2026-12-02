@@ -60,6 +60,19 @@ final class TerminalDashboard {
     private var partialOutputLine = ""
     /// `true` after the first `q`. A second `q` stops the run.
     private var isAskingToQuit = false
+    /// The panel under the progress: the running log, or the survived mutants with a diff.
+    private var lowerView = LowerView.log
+    private var survivors: [MutationTestOutcome.Mutation] = []
+    private var selectedSurvivor = 0
+    private var diffs: [Int: [(text: String, color: Int16?)]] = [:]
+    /// `true` when the run has ended. The screen then stays open until `q`, so that the survivors can be read.
+    private var isFinished = false
+    private let closeRequested = DispatchSemaphore(value: 0)
+
+    private enum LowerView {
+        case log
+        case survivors
+    }
 
     init(notificationCenter: NotificationCenter, options: Run.Options) {
         self.notificationCenter = notificationCenter
@@ -104,6 +117,7 @@ final class TerminalDashboard {
         loadConfiguration()
 
         nodelay(stdscr, true)
+        keypad(stdscr, true)
         captureOutput()
         observeMutationTesting()
         handleInterruptions()
@@ -131,6 +145,10 @@ final class TerminalDashboard {
     private func stop(interruptedBy signalNumber: Int32? = nil) {
         guard screen != nil else {
             return
+        }
+        // After a run that ended, the screen stays until `q` or Ctrl-C. After an error, it closes at once.
+        if signalNumber == nil, queue.sync(execute: { isFinished }) {
+            closeRequested.wait()
         }
         Self.active = nil
 
@@ -171,17 +189,38 @@ final class TerminalDashboard {
 
     // MARK: - Input
 
-    /// `q` asks to stop the run, and a second `q` stops it. Any other key cancels the question.
+    /// During the run, `q` asks to stop it, and a second `q` stops it. Any other key cancels the question.
+    /// After the run, `q` closes the screen. `l` shows the running log, `s` the survivors, Tab switches
+    /// between them, and the arrow keys or `j` and `k` select a survivor.
     private func readKeys() {
         var key = getch()
         while key != ERR {
-            if key == Int32(UInt8(ascii: "q")) || key == Int32(UInt8(ascii: "Q")) {
-                if isAskingToQuit {
+            let character = key < 256 ? Character(UnicodeScalar(UInt8(truncatingIfNeeded: key))) : nil
+            switch (key, character) {
+            case (_, "q"?), (_, "Q"?):
+                if isFinished {
+                    closeRequested.signal()
+                } else if isAskingToQuit {
                     // The same as Ctrl-C: the signal goes to Muter and to the test processes it started.
                     kill(0, SIGINT)
                 }
-                isAskingToQuit = true
-            } else {
+                isAskingToQuit = !isFinished
+            case (_, "s"?), (_, "S"?):
+                lowerView = .survivors
+                isAskingToQuit = false
+            case (_, "l"?), (_, "L"?):
+                lowerView = .log
+                isAskingToQuit = false
+            case (_, "\t"?):
+                lowerView = lowerView == .log ? .survivors : .log
+                isAskingToQuit = false
+            case (KEY_UP, _), (_, "k"?):
+                selectedSurvivor = max(0, selectedSurvivor - 1)
+                isAskingToQuit = false
+            case (KEY_DOWN, _), (_, "j"?):
+                selectedSurvivor = max(0, min(survivors.count - 1, selectedSurvivor + 1))
+                isAskingToQuit = false
+            default:
                 isAskingToQuit = false
             }
             key = getch()
@@ -208,6 +247,11 @@ final class TerminalDashboard {
             var number: UInt8 = 0
             guard read(readEnd, &number, 1) == 1 else { return }
             let signalNumber = Int32(number)
+            // After the run, Ctrl-C closes the screen like `q`, and Muter prints the report.
+            if let self, queue.sync(execute: { self.isFinished }) {
+                closeRequested.signal()
+                return
+            }
             self?.stop(interruptedBy: signalNumber)
             signal(signalNumber, SIG_DFL)
             // Not `raise`: it signals only this thread, which can block the signal, as the threads of Swift
@@ -290,6 +334,9 @@ final class TerminalDashboard {
                 guard let mutation = notification.object as? MutationTestOutcome.Mutation else { return }
                 testedMutants += 1
                 outcomes[mutation.testSuiteOutcome, default: 0] += 1
+                if mutation.testSuiteOutcome == .passed {
+                    survivors.append(mutation)
+                }
                 let (symbol, color) = Self.style(of: mutation.testSuiteOutcome)
                 let location = "\(mutation.point.fileName):\(mutation.point.position.line)"
                 let result = Self.shortResult(of: mutation.testSuiteOutcome).padding(toLength: 11, withPad: " ", startingAt: 0)
@@ -299,7 +346,10 @@ final class TerminalDashboard {
                 )
             }),
             (.baselineTestFailed, { [unowned self] _ in phase = "The baseline run failed" }),
-            (.mutationTestingFinished, { [unowned self] _ in phase = "Finished" }),
+            (.mutationTestingFinished, { [unowned self] _ in
+                phase = "Finished"
+                isFinished = true
+            }),
         ]
 
         observers = handlers.map { name, handler in
@@ -332,7 +382,7 @@ final class TerminalDashboard {
             let progressBottom = 8
             drawFrame(rows: rows, columns: columns, divider: nil, logoBottom: nil, progressBottom: progressBottom)
             drawProgress(top: 1, left: 2, width: columns - 4)
-            drawLog(top: progressBottom + 1, bottom: rows - 2, left: 2, width: columns - 4)
+            drawLowerPanel(top: progressBottom + 1, bottom: rows - 2, left: 2, width: columns - 4)
             drawFooter(row: rows - 1, columns: columns)
 
         case let .twoColumns(divider, logo):
@@ -349,7 +399,7 @@ final class TerminalDashboard {
             }
             drawProject(top: (logoBottom ?? 0) + 1, bottom: rows - 2, left: 2, width: divider - 3)
             drawProgress(top: 1, left: divider + 2, width: columns - divider - 4)
-            drawLog(top: progressBottom + 1, bottom: rows - 2, left: divider + 2, width: columns - divider - 4)
+            drawLowerPanel(top: progressBottom + 1, bottom: rows - 2, left: divider + 2, width: columns - divider - 4)
             drawFooter(row: rows - 1, columns: columns)
         }
         refresh()
@@ -426,7 +476,7 @@ final class TerminalDashboard {
             title("Progress", row: 0, column: right + 2)
             title(logoBottom == nil ? "Muter \(version) · Project" : "Project", row: logoBottom ?? 0, column: 2)
         }
-        title("Running log", row: progressBottom, column: right + 2)
+        title(lowerView == .log ? "Running log" : "Survivors (\(survivors.count))", row: progressBottom, column: right + 2)
 
         let elapsed = " elapsed \(Self.duration(Date().timeIntervalSince(startDate))) "
         with(Color.dim, bold: false) { write(0, columns - elapsed.count - 2, elapsed) }
@@ -542,6 +592,124 @@ final class TerminalDashboard {
         }
     }
 
+    private func drawLowerPanel(top: Int, bottom: Int, left: Int, width: Int) {
+        switch lowerView {
+        case .log: drawLog(top: top, bottom: bottom, left: left, width: width)
+        case .survivors: drawSurvivors(top: top, bottom: bottom, left: left, width: width)
+        }
+    }
+
+    /// A list of the survived mutants, and under it the diff of the selected one: the lines of the
+    /// original file around the mutant, with the removed lines in red and the added lines in green.
+    private func drawSurvivors(top: Int, bottom: Int, left: Int, width: Int) {
+        guard !survivors.isEmpty else {
+            with(Color.dim, bold: false) { write(top, left, "No mutant has survived yet.") }
+            return
+        }
+        selectedSurvivor = min(selectedSurvivor, survivors.count - 1)
+
+        let height = bottom - top + 1
+        let listHeight = min(survivors.count, max(3, height / 3))
+        let first = min(max(0, selectedSurvivor - listHeight + 1), survivors.count - listHeight)
+        for (offset, index) in (first ..< first + listHeight).enumerated() {
+            let mutation = survivors[index]
+            let text = "\(index == selectedSurvivor ? ">" : " ") \(mutation.point.fileName):\(mutation.point.position.line)  "
+                + mutation.point.mutationOperatorId.rawValue
+            let attributes = index == selectedSurvivor ? Attribute.reverse : 0
+            attron(attributes)
+            write(top + offset, left, text.padding(toLength: width, withPad: " ", startingAt: 0))
+            attroff(attributes)
+        }
+
+        var row = top + listHeight
+        with(Color.border, bold: false) { write(row, left, String(repeating: "─", count: width)) }
+        row += 1
+
+        let mutation = survivors[selectedSurvivor]
+        with(nil, bold: true) { write(row, left, "\(mutation.relativePath):\(mutation.point.position.line)") }
+        row += 1
+        with(Color.dim, bold: false) {
+            write(row, left, "\(mutation.point.mutationOperatorId.rawValue): \(mutation.snapshot.description)")
+        }
+        row += 2
+
+        let diff = diffs[selectedSurvivor] ?? Self.diff(of: mutation)
+        diffs[selectedSurvivor] = diff
+        for line in diff where row <= bottom {
+            with(line.color, bold: false) { write(row, left, String(line.text.prefix(width))) }
+            row += 1
+        }
+    }
+
+    /// The lines around the mutant in the original file, before and after the mutation. Without the range
+    /// of the mutant, for example from an older test plan, only the code before and after.
+    private static func diff(of mutation: MutationTestOutcome.Mutation) -> [(text: String, color: Int16?)] {
+        let fallback: [(text: String, color: Int16?)] = [
+            ("- \(mutation.snapshot.before)", Color.survived),
+            ("+ \(mutation.snapshot.after)", Color.killed),
+        ]
+        guard let range = mutation.range,
+              let replacement = mutation.replacement,
+              let data = FileManager.default.contents(atPath: mutation.originalProjectPath)
+        else {
+            return fallback
+        }
+
+        // `utf8Offset` counts in the prepared source, which can have more lines than the file. The line and
+        // the column (in UTF-8 bytes, from 1) are those of the original file, so the offsets come from them.
+        let bytes = [UInt8](data)
+        var lineStarts = [0]
+        for (index, byte) in bytes.enumerated() where byte == UInt8(ascii: "\n") {
+            lineStarts.append(index + 1)
+        }
+        func offset(_ position: MutationPosition) -> Int? {
+            guard position.line >= 1, position.line <= lineStarts.count else { return nil }
+            return lineStarts[position.line - 1] + position.column - 1
+        }
+        guard let start = offset(range.start), let end = offset(range.end),
+              start >= 0, start <= end, end <= bytes.count
+        else {
+            return fallback
+        }
+
+        let lines = { (bytes: [UInt8]) in
+            String(decoding: bytes, as: UTF8.self).components(separatedBy: "\n")
+                .map { oneCellWide($0.replacingOccurrences(of: "\t", with: "    "), trimming: false) }
+        }
+        let original = lines(bytes)
+        let mutated = lines(Array(bytes[..<start]) + Array(replacement.utf8) + Array(bytes[end...]))
+
+        // Lines are counted from 1. The mutated file has the same lines before and after the change.
+        let firstChanged = String(decoding: bytes[..<start], as: UTF8.self).components(separatedBy: "\n").count
+        let lastChanged = String(decoding: bytes[..<end], as: UTF8.self).components(separatedBy: "\n").count
+        let addedCount = (lastChanged - firstChanged + 1) + (mutated.count - original.count)
+        guard firstChanged >= 1, lastChanged <= original.count, addedCount >= 0,
+              firstChanged - 1 + addedCount <= mutated.count
+        else {
+            return fallback
+        }
+
+        let numberWidth = String(lastChanged + 3).count
+        func line(_ marker: String, _ number: Int, _ text: String) -> String {
+            "\(marker) \(String(number).leftPadded(to: numberWidth)) │ \(text)"
+        }
+
+        var result: [(text: String, color: Int16?)] = []
+        for number in max(1, firstChanged - 3) ..< firstChanged {
+            result.append((line(" ", number, original[number - 1]), nil))
+        }
+        for number in firstChanged ... lastChanged {
+            result.append((line("-", number, original[number - 1]), Color.survived))
+        }
+        for offset in 0 ..< addedCount {
+            result.append((line("+", firstChanged + offset, mutated[firstChanged - 1 + offset]), Color.killed))
+        }
+        for number in (lastChanged + 1) ..< min(original.count, lastChanged + 3) + 1 where number <= original.count {
+            result.append((line(" ", number, original[number - 1]), nil))
+        }
+        return result
+    }
+
     /// The newest lines that fit. A long line continues on the next rows, two spaces in.
     private func drawLog(top: Int, bottom: Int, left: Int, width: Int) {
         let height = max(0, bottom - top + 1)
@@ -561,8 +729,25 @@ final class TerminalDashboard {
             with(Color.title, bold: true) {
                 write(row, 2, " Stop the run? Press q again to stop, any other key to go on. ")
             }
-        } else {
-            with(Color.dim, bold: false) { write(row, 2, " q quit ") }
+            return
+        }
+
+        let keys: [(key: String, action: String)] = [
+            ("q", isFinished ? "close and show the report" : "quit"),
+            ("l", "log"),
+            ("s", "survivors"),
+            ("↑↓", "select"),
+        ]
+        var column = 2
+        if isFinished {
+            with(Color.title, bold: true) { write(row, column, " Finished ") }
+            column += 11
+        }
+        for (key, action) in keys {
+            with(Color.dim, bold: true) { write(row, column, " \(key)") }
+            column += key.count + 1
+            with(Color.dim, bold: false) { write(row, column, " \(action) ") }
+            column += action.count + 2
         }
     }
 
@@ -750,6 +935,13 @@ final class TerminalDashboard {
     /// `A_BOLD` is a C macro that Swift does not import.
     private enum Attribute {
         static let bold: Int32 = 1 << 21
+        static let reverse: Int32 = 1 << 18
+    }
+}
+
+private extension String {
+    func leftPadded(to width: Int) -> String {
+        String(repeating: " ", count: max(0, width - count)) + self
     }
 }
 #endif
