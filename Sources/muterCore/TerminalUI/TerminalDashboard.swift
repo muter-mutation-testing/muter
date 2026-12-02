@@ -281,12 +281,29 @@ final class TerminalDashboard {
 
         row = rows - outputRows - 1
         with(Color.dim, bold: true) { write(row, 2, "Output") }
-        for line in outputLines.filter({ !$0.trimmingCharacters(in: .whitespaces).isEmpty }).suffix(outputRows) {
+        for line in paneLines().suffix(outputRows) {
             row += 1
             write(row, 2, line)
         }
 
         refresh()
+    }
+
+    /// The lines of the "Output" pane: no logo, no empty lines, and only characters one cell wide.
+    /// ncurses counts each character as one cell. An emoji takes two cells on the terminal, and a
+    /// combining mark takes none, so the text after it would be in the wrong place.
+    private func paneLines() -> [String] {
+        let endOfBanner = outputLines.firstIndex { $0.hasPrefix("+-----") && $0.hasSuffix("-----+") }
+        let lines = endOfBanner.map { outputLines[($0 + 1)...] } ?? outputLines[...]
+        return lines
+            .map { line in
+                String(String.UnicodeScalarView(line.unicodeScalars.filter { scalar in
+                    !scalar.properties.isEmojiPresentation &&
+                        scalar.properties.generalCategory != .nonspacingMark &&
+                        scalar.value != 0xFE0F
+                })).trimmingCharacters(in: .whitespaces)
+            }
+            .filter { !$0.isEmpty }
     }
 
     private func estimate() -> String {
@@ -325,7 +342,7 @@ final class TerminalDashboard {
         switch outcome {
         case .failed, .runtimeError: return ("✔", Color.killed)
         case .passed: return ("✘", Color.survived)
-        case .timeout: return ("⏱", Color.timeout)
+        case .timeout: return ("T", Color.timeout)
         case .buildError: return ("!", Color.buildError)
         case .noCoverage, .ignored: return ("-", Color.dim)
         }
