@@ -12,6 +12,10 @@ import Foundation
 ///
 /// The macOS SDK marks the ncurses functions as available from macOS 15. On older systems, `--tui` keeps
 /// the normal output.
+/// The write end of the pipe that the signal handler writes to. A signal handler can only call a few
+/// functions safely, so it writes the signal number, and a thread does the rest.
+private var signalPipeWriteEnd: Int32 = -1
+
 @available(macOS 15, *)
 final class TerminalDashboard {
     /// The dashboard of this process, so that `atexit` can close the screen when Muter exits on an error.
@@ -41,6 +45,8 @@ final class TerminalDashboard {
     private var mutantTestingStartDate: Date?
     private var outputLines: [String] = []
     private var partialOutputLine = ""
+    /// `true` after the first `q`. A second `q` stops the run.
+    private var isAskingToQuit = false
 
     init(notificationCenter: NotificationCenter) {
         self.notificationCenter = notificationCenter
@@ -80,12 +86,17 @@ final class TerminalDashboard {
             init_pair(Color.dim, Int16(COLOR_CYAN), -1)
         }
 
+        nodelay(stdscr, true)
         captureOutput()
         observeMutationTesting()
+        handleInterruptions()
 
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now(), repeating: .milliseconds(250))
-        timer.setEventHandler { [weak self] in self?.draw() }
+        timer.setEventHandler { [weak self] in
+            self?.readKeys()
+            self?.draw()
+        }
         timer.resume()
         self.timer = timer
 
@@ -100,7 +111,7 @@ final class TerminalDashboard {
         active?.stop()
     }
 
-    private func stop() {
+    private func stop(interruptedBy signalNumber: Int32? = nil) {
         guard screen != nil else {
             return
         }
@@ -126,12 +137,67 @@ final class TerminalDashboard {
             return outputLines
         }
 
+        if signalNumber != nil {
+            let summary = queue.sync {
+                let killed = (outcomes[.failed] ?? 0) + (outcomes[.runtimeError] ?? 0)
+                return "Muter stopped after \(testedMutants) of \(mutantCount) mutants: \(killed) killed, "
+                    + "\(outcomes[.passed] ?? 0) survived, \(outcomes[.timeout] ?? 0) timed out. There is no report."
+            }
+            print(summary)
+            return
+        }
+
         let endOfRun = lines.lastIndex { $0.contains("Muter finished running") || $0.contains("Muter has encountered an error") }
         let summary = endOfRun.map { Array(lines[$0...]) } ?? Array(lines.suffix(40))
         print(summary.joined(separator: "\n"))
     }
 
     // MARK: - Input
+
+    /// `q` asks to stop the run, and a second `q` stops it. Any other key cancels the question.
+    private func readKeys() {
+        var key = getch()
+        while key != ERR {
+            if key == Int32(UInt8(ascii: "q")) || key == Int32(UInt8(ascii: "Q")) {
+                if isAskingToQuit {
+                    // The same as Ctrl-C: the signal goes to Muter and to the test processes it started.
+                    kill(0, SIGINT)
+                }
+                isAskingToQuit = true
+            } else {
+                isAskingToQuit = false
+            }
+            key = getch()
+        }
+    }
+
+    /// Without the dashboard, Ctrl-C stops Muter at once. With it, the terminal would stay in the state that
+    /// ncurses set. So the dashboard closes the screen first, and then stops Muter with the same signal.
+    /// The handler is a function, not `SIG_IGN`, so the test processes that Muter starts still stop on Ctrl-C.
+    private func handleInterruptions() {
+        var descriptors: [Int32] = [0, 0]
+        pipe(&descriptors)
+        signalPipeWriteEnd = descriptors[1]
+        let readEnd = descriptors[0]
+
+        for signalNumber in [SIGINT, SIGTERM, SIGHUP] {
+            signal(signalNumber) { received in
+                var number = UInt8(truncatingIfNeeded: received)
+                _ = Darwin.write(signalPipeWriteEnd, &number, 1)
+            }
+        }
+
+        Thread { [weak self] in
+            var number: UInt8 = 0
+            guard read(readEnd, &number, 1) == 1 else { return }
+            let signalNumber = Int32(number)
+            self?.stop(interruptedBy: signalNumber)
+            signal(signalNumber, SIG_DFL)
+            // Not `raise`: it signals only this thread, which can block the signal, as the threads of Swift
+            // concurrency do. The signal to the process goes to a thread that does not block it.
+            kill(getpid(), signalNumber)
+        }.start()
+    }
 
     private func captureOutput() {
         var descriptors: [Int32] = [0, 0]
@@ -263,7 +329,7 @@ final class TerminalDashboard {
         row += 2
 
         // Mutants, newest first, and the output of Muter, in the rest of the screen.
-        let remaining = rows - row - 1
+        let remaining = rows - row - 2 // The last row is the footer.
         let mutantRows = max(3, remaining / 2)
         let outputRows = max(0, remaining - mutantRows - 1)
 
@@ -279,14 +345,26 @@ final class TerminalDashboard {
             row += 1
         }
 
-        row = rows - outputRows - 1
+        row = rows - outputRows - 2 // Above the footer.
         with(Color.dim, bold: true) { write(row, 2, "Output") }
         for line in paneLines().suffix(outputRows) {
             row += 1
             write(row, 2, line)
         }
 
+        drawFooter(row: rows - 1, columns: columns)
         refresh()
+    }
+
+    private func drawFooter(row: Int, columns: Int) {
+        if isAskingToQuit {
+            with(Color.title, bold: true) {
+                write(row, 0, String(repeating: " ", count: columns))
+                write(row, 1, "Stop the run? Press q again to stop, any other key to go on.")
+            }
+        } else {
+            with(Color.dim, bold: false) { write(row, 2, "q quit") }
+        }
     }
 
     /// The lines of the "Output" pane: no logo, no empty lines, and only characters one cell wide.
