@@ -43,6 +43,15 @@ struct Run: RunCommand {
             configurationURL: options.configurationURL
         )
 
+        #if os(macOS)
+        if self.options.terminalUI, #available(macOS 15, *) {
+            TerminalDashboard(notificationCenter: current.notificationCenter).start()
+        }
+        defer {
+            if #available(macOS 15, *) { TerminalDashboard.stop() }
+        }
+        #endif
+
         try await run(with: options)
     }
 }
