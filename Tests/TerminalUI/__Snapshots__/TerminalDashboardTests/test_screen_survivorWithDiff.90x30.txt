@@ -1,0 +1,30 @@
+┌─ Muter 1.0 · Progress ─────────────────────────────────────────────────── elapsed 42s ─┐
+│ Finished                                                                     score 77% │
+│                                                                                        │
+│ ██████████████████████████████████████████████████████████████████████████████████████ │
+│ 10 of 10 mutants  100%                                                                 │
+│                                                                                        │
+│ 6 killed   2 survived   1 timed out   1 build errors                                   │
+│                                                                                        │
+├─ Survivors (2) ────────────────────────────────────────────────────────────────────────┤
+│   Calculator.swift:3  RelationalOperatorReplacement                                    │
+│ > Calculator.swift:11  RemoveSideEffects                                               │
+│ ────────────────────────────────────────────────────────────────────────────────────── │
+│ Sources/Calculator.swift:11                                                            │
+│ RemoveSideEffects: removed line                                                        │
+│                                                                                        │
+│    8 │         for value in values {                                                   │
+│    9 │             sum += value                                                        │
+│   10 │         }                                                                       │
+│ - 11 │         log(sum)                                                                │
+│ + 11 │                                                                                 │
+│   12 │         return sum                                                              │
+│   13 │     }                                                                           │
+│   14 │ }                                                                               │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+└─ Finished ─ q close and show the report  l log  s survivors  ↑↓ select ────────────────┘

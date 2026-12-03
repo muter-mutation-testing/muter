@@ -1,0 +1,34 @@
+┌───────────────────────────────────────────────────────┬─ Progress ───────────────────────────────────── elapsed 30s ─┐
+│     ▟█▙    ▟█▙ ▟▙    ▟▙ ████████ ▟█████▙ ▟████▙       │ Testing mutants                                    score 66% │
+│     ███▙  ▟███ ██    ██    ██    ██      ██   ██      │                                                              │
+│     ██ ▜██▛ ██ ██    ██    ██    ██ ████ █████▛       │ ████████████████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░ │
+│     ██      ██ ██    ██    ██    ██      ██  ▜█▙      │ 6 of 10 mutants  60%                          about 12s left │
+│     ▜▛      ▜▛  ▜████▛     ▜▛    ▜█████▛ ▜▛    ▜█     │                                                              │
+│                                                       │ 3 killed   2 survived   1 timed out   0 build errors         │
+│        Muter 1.0 · mutation testing for Swift         │                                                              │
+│                                                       ├─ Running log ────────────────────────────────────────────────┤
+├─ Project ─────────────────────────────────────────────┤ Copying your project to a temporary directory for testing    │
+│ Folder         /Users/muter/Projects/Calculator       │ Finished copying your project                                │
+│ Configuration  …er/Projects/Calculator/muter.conf.yml │ ✔ killed     Calculator.swift:7                              │
+│ Test command   swift test                             │   RelationalOperatorReplacement                              │
+│ Build system   swift                                  │ ✘ survived   Calculator.swift:3                              │
+│ Timeout        3 x the baseline run, at least 10 s    │   RelationalOperatorReplacement                              │
+│ Workers        1                                      │ ✔ killed     Formatter.swift:21                              │
+│ Excluded       1 paths, 0 calls                       │   RelationalOperatorReplacement                              │
+│ Operators      all 8                                  │ T timed out  Formatter.swift:30                              │
+│ Coverage       skipped                                │   RelationalOperatorReplacement                              │
+│ Mutated copy   …ers/muter/Projects/Calculator_mutated │ ✘ survived   Calculator.swift:11  RemoveSideEffects          │
+│                                                       │ ✔ killed     Formatter.swift:44                              │
+│ This run                                              │   RelationalOperatorReplacement                              │
+│ Swift files    3                                      │                                                              │
+│ Mutants        10 in 2 files                          │                                                              │
+│ Started        22:13:20                               │                                                              │
+│ Each mutant    about 3 s                              │                                                              │
+│                                                       │                                                              │
+│                                                       │                                                              │
+│                                                       │                                                              │
+│                                                       │                                                              │
+│                                                       │                                                              │
+│                                                       │                                                              │
+│                                                       │                                                              │
+└─ Stop the run? Press q again to stop, any other key to go on. ───────────────────────────────────────────────────────┘
