@@ -1,0 +1,24 @@
+┌─ Muter 1.0 · Project ─────────────────────────────────┬─ Progress ───────────────────────────────────── elapsed 42s ─┐
+│ Folder         /Users/muter/Projects/Calculator       │ Finished                                           score 77% │
+│ Configuration  …er/Projects/Calculator/muter.conf.yml │                                                              │
+│ Test command   swift test                             │ ████████████████████████████████████████████████████████████ │
+│ Build system   swift                                  │ 10 of 10 mutants  100%                                       │
+│ Timeout        3 x the baseline run, at least 10 s    │                                                              │
+│ Workers        1                                      │ 6 killed   2 survived   1 timed out   1 build errors         │
+│ Excluded       1 paths, 0 calls                       │                                                              │
+│ Operators      all 8                                  ├─ Survivors (2) ──────────────────────────────────────────────┤
+│ Coverage       skipped                                │   Calculator.swift:3  RelationalOperatorReplacement          │
+│ Mutated copy   …ers/muter/Projects/Calculator_mutated │ > Calculator.swift:11  RemoveSideEffects                     │
+│                                                       │ ──────────────────────────────────────────────────────────── │
+│ This run                                              │ Sources/Calculator.swift:11                                  │
+│ Swift files    3                                      │ RemoveSideEffects: removed line                              │
+│ Mutants        10 in 2 files                          │                                                              │
+│ Started        22:13:20                               │    8 │         for value in values {                         │
+│ Each mutant    about 3 s                              │    9 │             sum += value                              │
+│                                                       │   10 │         }                                             │
+│                                                       │ - 11 │         log(sum)                                      │
+│                                                       │ + 11 │                                                       │
+│                                                       │   12 │         return sum                                    │
+│                                                       │   13 │     }                                                 │
+│                                                       │   14 │ }                                                     │
+└─ Finished ─ q close and show the report  l log  s survivors  ↑↓ select ──────────────────────────────────────────────┘

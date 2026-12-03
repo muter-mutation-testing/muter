@@ -48,13 +48,16 @@ final class TerminalDashboard {
     private var configuration: MuterConfiguration?
     private var configurationPath = ""
     /// Muter changes its working directory to the mutated copy, so the project folder is kept at the start.
-    private let projectPath = FileManager.default.currentDirectoryPath
+    private let projectPath: String
+    private let muterVersion: String
+    private let timeZone: TimeZone
+    private let now: () -> Date
     /// The running log: the lines that Muter prints, and a line for each tested mutant.
     private var logEntries: [(text: String, color: Int16?)] = []
     /// Muter prints its logo first. The running log starts after the line under it.
     private var isPastBanner = false
     private var logoLines: [[(text: String, color: Int16?)]] = []
-    private let startDate = Date()
+    private let startDate: Date
     private var mutantTestingStartDate: Date?
     private var outputLines: [String] = []
     private var partialOutputLine = ""
@@ -74,9 +77,31 @@ final class TerminalDashboard {
         case survivors
     }
 
-    init(notificationCenter: NotificationCenter, options: Run.Options) {
+    /// The parameters after `options` let tests show the same screen on each run: a fixed project, version,
+    /// time zone and clock.
+    init(
+        notificationCenter: NotificationCenter,
+        options: Run.Options,
+        projectPath: String = FileManager.default.currentDirectoryPath,
+        configuration: MuterConfiguration? = nil,
+        muterVersion: String = version,
+        timeZone: TimeZone = .current,
+        now: @escaping () -> Date = Date.init
+    ) {
         self.notificationCenter = notificationCenter
         self.options = options
+        self.projectPath = projectPath
+        self.muterVersion = muterVersion
+        self.timeZone = timeZone
+        self.now = now
+        startDate = now()
+
+        let base = options.configurationURL?.path ?? projectPath
+        configurationPath = base.hasSuffix(MuterConfiguration.extension)
+            ? base
+            : "\(base)/\(MuterConfiguration.fileNameWithExtension)"
+        self.configuration = configuration ?? FileManager.default.contents(atPath: configurationPath)
+            .flatMap { try? MuterConfiguration(from: $0) }
     }
 
     /// Opens the dashboard. Returns `false`, and changes nothing, when the standard output is not a
@@ -102,19 +127,7 @@ final class TerminalDashboard {
         cbreak()
         noecho()
         curs_set(0)
-        if has_colors() {
-            start_color()
-            use_default_colors()
-            init_pair(Color.killed, Int16(COLOR_GREEN), -1)
-            init_pair(Color.survived, Int16(COLOR_RED), -1)
-            init_pair(Color.timeout, Int16(COLOR_YELLOW), -1)
-            init_pair(Color.buildError, Int16(COLOR_MAGENTA), -1)
-            init_pair(Color.title, Int16(COLOR_BLACK), Int16(COLOR_CYAN))
-            init_pair(Color.dim, Int16(COLOR_CYAN), -1)
-            init_pair(Color.border, Int16(COLOR_BLUE), -1)
-        }
-        logoLines = Self.logo()
-        loadConfiguration()
+        setUpColors()
 
         nodelay(stdscr, true)
         keypad(stdscr, true)
@@ -134,6 +147,84 @@ final class TerminalDashboard {
         Self.active = self
         atexit { TerminalDashboard.active?.stop() }
         return true
+    }
+
+    /// Sets the color pairs of the current screen. The logo gets its pairs here too, because each screen
+    /// has its own pairs.
+    private func setUpColors() {
+        if has_colors() {
+            start_color()
+            use_default_colors()
+            init_pair(Color.killed, Int16(COLOR_GREEN), -1)
+            init_pair(Color.survived, Int16(COLOR_RED), -1)
+            init_pair(Color.timeout, Int16(COLOR_YELLOW), -1)
+            init_pair(Color.buildError, Int16(COLOR_MAGENTA), -1)
+            init_pair(Color.title, Int16(COLOR_BLACK), Int16(COLOR_CYAN))
+            init_pair(Color.dim, Int16(COLOR_CYAN), -1)
+            init_pair(Color.border, Int16(COLOR_BLUE), -1)
+        }
+        logoLines = Self.logo()
+    }
+
+    // MARK: - Testing
+
+    /// Draws the dashboard on a screen that is not shown, at a size, and returns the text of each row,
+    /// without the spaces at the end. Tests use it to snapshot the screen.
+    func screenText(rows: Int, columns: Int) -> [String] {
+        queue.sync { () -> [String] in
+            // ncurses needs a UTF-8 locale for the box-drawing characters.
+            let previousLocale = String(cString: setlocale(LC_CTYPE, nil))
+            setlocale(LC_CTYPE, "en_US.UTF-8")
+            defer { setlocale(LC_CTYPE, previousLocale) }
+
+            guard let output = fopen("/dev/null", "w"), let input = fopen("/dev/null", "r") else {
+                return []
+            }
+            defer {
+                fclose(output)
+                fclose(input)
+            }
+            var terminalType = Array("xterm-256color".utf8CString)
+            guard let screen = newterm(&terminalType, output, input) else {
+                return []
+            }
+            self.screen = screen
+            set_term(screen)
+            setUpColors()
+            resizeterm(Int32(rows), Int32(columns))
+            draw()
+
+            // A cell can hold a character of up to 4 bytes in UTF-8.
+            var buffer = [CChar](repeating: 0, count: columns * 4 + 1)
+            let lines = (0 ..< rows).map { row in
+                buffer.withUnsafeMutableBufferPointer { pointer in
+                    pointer.update(repeating: 0)
+                    _ = mvinnstr(Int32(row), 0, pointer.baseAddress, Int32(pointer.count - 1))
+                }
+                let text = String(cString: buffer)
+                return String(text.reversed().drop { $0 == " " }.reversed())
+            }
+
+            endwin()
+            delscreen(screen)
+            self.screen = nil
+            return lines
+        }
+    }
+
+    /// Acts on a key as if it was pressed on the terminal. For tests.
+    func press(_ key: Int32) {
+        queue.sync { handle(key: key) }
+    }
+
+    /// Acts on text as if Muter printed it. For tests.
+    func receiveOutput(_ text: String) {
+        queue.sync { appendOutput(text) }
+    }
+
+    /// Waits until the dashboard has handled the notifications that were posted before. For tests.
+    func waitForNotifications() {
+        queue.sync {}
     }
 
     /// Closes the screen, gives the standard output back to the terminal, and prints the end of what
@@ -195,6 +286,13 @@ final class TerminalDashboard {
     private func readKeys() {
         var key = getch()
         while key != ERR {
+            handle(key: key)
+            key = getch()
+        }
+    }
+
+    private func handle(key: Int32) {
+        do {
             let character = key < 256 ? Character(UnicodeScalar(UInt8(truncatingIfNeeded: key))) : nil
             switch (key, character) {
             case (_, "q"?), (_, "Q"?):
@@ -223,7 +321,6 @@ final class TerminalDashboard {
             default:
                 isAskingToQuit = false
             }
-            key = getch()
         }
     }
 
@@ -307,7 +404,8 @@ final class TerminalDashboard {
         }
     }
 
-    private func observeMutationTesting() {
+    /// Internal, so that tests can send notifications without a terminal.
+    func observeMutationTesting() {
         let handlers: [(Notification.Name, (Notification) -> Void)] = [
             (.projectCopyStarted, { [unowned self] _ in phase = "Copying the project" }),
             (.projectCopyFinished, { [unowned self] notification in
@@ -328,7 +426,7 @@ final class TerminalDashboard {
             (.newTestLogAvailable, { [unowned self] notification in
                 guard (notification.object as? MutationTestLog)?.mutationPoint == nil else { return }
                 phase = "Testing mutants"
-                mutantTestingStartDate = Date()
+                mutantTestingStartDate = now()
             }),
             (.newMutationTestOutcomeAvailable, { [unowned self] notification in
                 guard let mutation = notification.object as? MutationTestOutcome.Mutation else { return }
@@ -375,8 +473,12 @@ final class TerminalDashboard {
 
         switch layout {
         case .tooSmall:
-            write(0, 0, "Make the terminal at least \(Layout.minimumColumns) x \(Layout.minimumRows) for the Muter dashboard (now \(columns) x \(rows)).")
-            write(1, 0, "q quit")
+            let message = "Make the terminal at least \(Layout.minimumColumns) x \(Layout.minimumRows) for the Muter dashboard (now \(columns) x \(rows))."
+            let lines = Self.wrap(message, width: columns)
+            for (row, line) in lines.enumerated() {
+                write(row, 0, line)
+            }
+            write(lines.count, 0, "q quit")
 
         case .oneColumn:
             let progressBottom = 8
@@ -407,7 +509,7 @@ final class TerminalDashboard {
 
     /// What the dashboard shows at a terminal size. It is chosen again at each draw, so the layout follows
     /// a resize of the terminal: first the logo goes, then its letters, then the left column.
-    private enum Layout {
+    enum Layout: Equatable {
         enum Logo { case full, lettersOnly, hidden }
 
         case tooSmall
@@ -471,14 +573,14 @@ final class TerminalDashboard {
             write(progressBottom, right, "├" + line(columns - right - 2) + "┤")
         }
         if divider == nil {
-            title("Muter \(version) · Progress", row: 0, column: 2)
+            title("Muter \(muterVersion) · Progress", row: 0, column: 2)
         } else {
             title("Progress", row: 0, column: right + 2)
-            title(logoBottom == nil ? "Muter \(version) · Project" : "Project", row: logoBottom ?? 0, column: 2)
+            title(logoBottom == nil ? "Muter \(muterVersion) · Project" : "Project", row: logoBottom ?? 0, column: 2)
         }
         title(lowerView == .log ? "Running log" : "Survivors (\(survivors.count))", row: progressBottom, column: right + 2)
 
-        let elapsed = " elapsed \(Self.duration(Date().timeIntervalSince(startDate))) "
+        let elapsed = " elapsed \(Self.duration(now().timeIntervalSince(startDate))) "
         with(Color.dim, bold: false) { write(0, columns - elapsed.count - 2, elapsed) }
     }
 
@@ -496,7 +598,7 @@ final class TerminalDashboard {
                 column += segment.text.count
             }
         }
-        let caption = "Muter \(version) · mutation testing for Swift"
+        let caption = "Muter \(muterVersion) · mutation testing for Swift"
         with(nil, bold: true) { write(top + logo.count + 1, left + max(0, (width - caption.count) / 2), caption) }
     }
 
@@ -552,9 +654,9 @@ final class TerminalDashboard {
         if mutantCount > 0 {
             field("Mutants", "\(mutantCount) in \(fileCount) files")
         }
-        field("Started", DateFormatter.localizedString(from: startDate, dateStyle: .none, timeStyle: .medium))
+        field("Started", startTime)
         if let mutantTestingStartDate, testedMutants > 0 {
-            let average = Date().timeIntervalSince(mutantTestingStartDate) / Double(testedMutants)
+            let average = now().timeIntervalSince(mutantTestingStartDate) / Double(testedMutants)
             field("Each mutant", "about \(Self.number(average)) s")
         }
     }
@@ -643,7 +745,7 @@ final class TerminalDashboard {
 
     /// The lines around the mutant in the original file, before and after the mutation. Without the range
     /// of the mutant, for example from an older test plan, only the code before and after.
-    private static func diff(of mutation: MutationTestOutcome.Mutation) -> [(text: String, color: Int16?)] {
+    static func diff(of mutation: MutationTestOutcome.Mutation) -> [(text: String, color: Int16?)] {
         let fallback: [(text: String, color: Int16?)] = [
             ("- \(mutation.snapshot.before)", Color.survived),
             ("+ \(mutation.snapshot.after)", Color.killed),
@@ -758,13 +860,11 @@ final class TerminalDashboard {
         }
     }
 
-    private func loadConfiguration() {
-        let base = options.configurationURL?.path ?? projectPath
-        configurationPath = base.hasSuffix(MuterConfiguration.extension)
-            ? base
-            : "\(base)/\(MuterConfiguration.fileNameWithExtension)"
-        configuration = FileManager.default.contents(atPath: configurationPath)
-            .flatMap { try? MuterConfiguration(from: $0) }
+    private var startTime: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm:ss"
+        formatter.timeZone = timeZone
+        return formatter.string(from: startDate)
     }
 
     /// Muter's logo, with the colors of its escape sequences. Each segment keeps the 256-color index of
@@ -811,16 +911,25 @@ final class TerminalDashboard {
 
     /// Only characters one cell wide. ncurses counts each character as one cell. An emoji takes two cells
     /// on the terminal, and a combining mark takes none, so the text after it would be in the wrong place.
-    private static func oneCellWide(_ line: String, trimming: Bool = true) -> String {
-        let text = String(String.UnicodeScalarView(line.unicodeScalars.filter { scalar in
-            !scalar.properties.isEmojiPresentation &&
-                scalar.properties.generalCategory != .nonspacingMark &&
-                scalar.value != 0xFE0F
-        }))
+    static func oneCellWide(_ line: String, trimming: Bool = true) -> String {
+        var scalars = String.UnicodeScalarView()
+        for scalar in line.unicodeScalars {
+            if scalar.value == 0xFE0F {
+                // The variation selector shows the character before it as an emoji, two cells wide.
+                if let last = scalars.last, last.properties.isEmoji {
+                    scalars.removeLast()
+                }
+                continue
+            }
+            if !scalar.properties.isEmojiPresentation, scalar.properties.generalCategory != .nonspacingMark {
+                scalars.append(scalar)
+            }
+        }
+        let text = String(scalars)
         return trimming ? text.trimmingCharacters(in: .whitespaces) : text
     }
 
-    private static func wrap(_ text: String, width: Int, indent: Int = 0) -> [String] {
+    static func wrap(_ text: String, width: Int, indent: Int = 0) -> [String] {
         guard width > 0, text.count > width else { return [text] }
         if indent > 0 {
             let first = wrap(text, width: width)
@@ -828,33 +937,30 @@ final class TerminalDashboard {
             let rest = wrap(first.dropFirst().joined(separator: " "), width: width - indent)
             return [first[0]] + rest.map { String(repeating: " ", count: indent) + $0 }
         }
+        // Breaks at the last space that fits, and keeps the other spaces, so that columns stay aligned.
         var lines: [String] = []
-        var current = ""
-        for word in text.split(separator: " ") {
-            if current.isEmpty {
-                current = String(word)
-            } else if current.count + 1 + word.count <= width {
-                current += " " + word
+        var rest = Substring(text)
+        while rest.count > width {
+            let head = rest.prefix(width + 1)
+            if let space = head.lastIndex(of: " "), let end = head[..<space].lastIndex(where: { $0 != " " }) {
+                lines.append(String(rest[...end]))
+                rest = rest[rest.index(after: space)...].drop { $0 == " " }
             } else {
-                lines.append(current)
-                current = String(word)
+                lines.append(String(rest.prefix(width)))
+                rest = rest.dropFirst(width)
             }
         }
-        lines.append(current)
-        return lines.flatMap { line in
-            stride(from: 0, to: line.count, by: width).map { start in
-                String(line.dropFirst(start).prefix(width))
-            }
-        }
+        lines.append(String(rest))
+        return lines
     }
 
-    private static func shortened(_ path: String, width: Int) -> String {
+    static func shortened(_ path: String, width: Int) -> String {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let path = path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
         return path.count <= width ? path : "…" + path.suffix(max(0, width - 1))
     }
 
-    private static func number(_ value: Double) -> String {
+    static func number(_ value: Double) -> String {
         value.rounded() == value ? "\(Int(value))" : String(format: "%.1f", value)
     }
 
@@ -862,7 +968,7 @@ final class TerminalDashboard {
         guard let start = mutantTestingStartDate, testedMutants > 0, testedMutants < mutantCount else {
             return ""
         }
-        let perMutant = Date().timeIntervalSince(start) / Double(testedMutants)
+        let perMutant = now().timeIntervalSince(start) / Double(testedMutants)
         return "about \(Self.duration(perMutant * Double(mutantCount - testedMutants))) left"
     }
 
@@ -911,18 +1017,18 @@ final class TerminalDashboard {
         }
     }
 
-    private static func duration(_ seconds: TimeInterval) -> String {
+    static func duration(_ seconds: TimeInterval) -> String {
         let total = Int(seconds)
         return total >= 60 ? "\(total / 60)m \(total % 60)s" : "\(total)s"
     }
 
-    private static func withoutEscapeSequences(_ line: String) -> String {
+    static func withoutEscapeSequences(_ line: String) -> String {
         line.replacingOccurrences(of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression)
             .replacingOccurrences(of: "\r", with: "")
             .replacingOccurrences(of: "\u{1B}", with: "")
     }
 
-    private enum Color {
+    enum Color {
         static let killed: Int16 = 1
         static let survived: Int16 = 2
         static let timeout: Int16 = 3

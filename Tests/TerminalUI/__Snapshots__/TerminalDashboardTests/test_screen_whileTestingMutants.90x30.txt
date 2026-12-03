@@ -1,0 +1,30 @@
+┌─ Muter 1.0 · Progress ─────────────────────────────────────────────────── elapsed 30s ─┐
+│ Testing mutants                                                              score 66% │
+│                                                                                        │
+│ ███████████████████████████████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │
+│ 6 of 10 mutants  60%                                                    about 12s left │
+│                                                                                        │
+│ 3 killed   2 survived   1 timed out   0 build errors                                   │
+│                                                                                        │
+├─ Running log ──────────────────────────────────────────────────────────────────────────┤
+│ Copying your project to a temporary directory for testing                              │
+│ Finished copying your project                                                          │
+│ ✔ killed     Calculator.swift:7  RelationalOperatorReplacement                         │
+│ ✘ survived   Calculator.swift:3  RelationalOperatorReplacement                         │
+│ ✔ killed     Formatter.swift:21  RelationalOperatorReplacement                         │
+│ T timed out  Formatter.swift:30  RelationalOperatorReplacement                         │
+│ ✘ survived   Calculator.swift:11  RemoveSideEffects                                    │
+│ ✔ killed     Formatter.swift:44  RelationalOperatorReplacement                         │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+└─ q quit  l log  s survivors  ↑↓ select ────────────────────────────────────────────────┘

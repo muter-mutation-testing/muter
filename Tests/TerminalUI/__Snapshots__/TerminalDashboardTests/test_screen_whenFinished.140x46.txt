@@ -1,0 +1,46 @@
+┌───────────────────────────────────────────────────────┬─ Progress ───────────────────────────────────────────────────────── elapsed 42s ─┐
+│                    ▃▃▃▃▃▃▃                            │ Finished                                                               score 77% │
+│                    ▜██████▙                           │                                                                                  │
+│                   ▟█▛███▜██▙                          │ ████████████████████████████████████████████████████████████████████████████████ │
+│                  ▃▃▃  ▟█████                          │ 10 of 10 mutants  100%                                                           │
+│                  ▜██▙    ███                          │                                                                                  │
+│                   ▝▜██▙ ▟███                          │ 6 killed   2 survived   1 timed out   1 build errors                             │
+│                     ▝▜██████                          │                                                                                  │
+│                       ▝▜████                          ├─ Running log ────────────────────────────────────────────────────────────────────┤
+│                   ▟██▙ ▟████▟█▙                       │ Copying your project to a temporary directory for testing                        │
+│                 ▟██▙██▙█████▟██▙▄                     │ Finished copying your project                                                    │
+│ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀    │ ✔ killed     Calculator.swift:7  RelationalOperatorReplacement                   │
+│    ▟█▙    ▟█▙ ▟▙    ▟▙ ████████ ▟█████▙ ▟████▙        │ ✘ survived   Calculator.swift:3  RelationalOperatorReplacement                   │
+│    ███▙  ▟███ ██    ██    ██    ██      ██   ██       │ ✔ killed     Formatter.swift:21  RelationalOperatorReplacement                   │
+│    ██ ▜██▛ ██ ██    ██    ██    ██ ████ █████▛        │ T timed out  Formatter.swift:30  RelationalOperatorReplacement                   │
+│    ██      ██ ██    ██    ██    ██      ██  ▜█▙       │ ✘ survived   Calculator.swift:11  RemoveSideEffects                              │
+│    ▜▛      ▜▛  ▜████▛     ▜▛    ▜█████▛ ▜▛    ▜█      │ ✔ killed     Formatter.swift:44  RelationalOperatorReplacement                   │
+│                                                       │ ✔ killed     Formatter.swift:50  RelationalOperatorReplacement                   │
+│        Muter 1.0 · mutation testing for Swift         │ ! build errorFormatter.swift:51  RelationalOperatorReplacement                   │
+│                                                       │ ✔ killed     Calculator.swift:12  RelationalOperatorReplacement                  │
+├─ Project ─────────────────────────────────────────────┤ ✔ killed     Calculator.swift:9  RelationalOperatorReplacement                   │
+│ Folder         /Users/muter/Projects/Calculator       │ Muter finished running!                                                          │
+│ Configuration  …er/Projects/Calculator/muter.conf.yml │ Mutation score: 75%                                                              │
+│ Test command   swift test                             │                                                                                  │
+│ Build system   swift                                  │                                                                                  │
+│ Timeout        3 x the baseline run, at least 10 s    │                                                                                  │
+│ Workers        1                                      │                                                                                  │
+│ Excluded       1 paths, 0 calls                       │                                                                                  │
+│ Operators      all 8                                  │                                                                                  │
+│ Coverage       skipped                                │                                                                                  │
+│ Mutated copy   …ers/muter/Projects/Calculator_mutated │                                                                                  │
+│                                                       │                                                                                  │
+│ This run                                              │                                                                                  │
+│ Swift files    3                                      │                                                                                  │
+│ Mutants        10 in 2 files                          │                                                                                  │
+│ Started        22:13:20                               │                                                                                  │
+│ Each mutant    about 3 s                              │                                                                                  │
+│                                                       │                                                                                  │
+│                                                       │                                                                                  │
+│                                                       │                                                                                  │
+│                                                       │                                                                                  │
+│                                                       │                                                                                  │
+│                                                       │                                                                                  │
+│                                                       │                                                                                  │
+│                                                       │                                                                                  │
+└─ Finished ─ q close and show the report  l log  s survivors  ↑↓ select ──────────────────────────────────────────────────────────────────┘
