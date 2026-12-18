@@ -128,6 +128,89 @@ final class MuterVisitorTests: MuterTestCase {
 
         XCTAssertTrue(mappings.isEmpty)
     }
+
+    func test_ignoreRemovedLinesInsideAnUncoveredFunction() throws {
+        let source = try sourceCode("""
+        func foo() {
+            log()
+            save()
+        }
+        """)
+
+        // RemoveSideEffects adds its mutants at the function, which starts outside the body's region.
+        let mappings = generateSchemataMappings(
+            for: .init(path: "/path/to/file", code: source),
+            changes: .null,
+            regionsWithoutCoverage: [
+                .make(
+                    lineStart: 1,
+                    columnStart: 12,
+                    lineEnd: 4,
+                    columnEnd: 2
+                ),
+            ]
+        )
+
+        XCTAssertTrue(mappings.isEmpty)
+    }
+
+    func test_ignoreRemovedLinesInsideAnUncoveredGuardBody() throws {
+        let source = try sourceCode("""
+        func foo(_ a: Bool) -> Bool {
+            guard a else {
+                log()
+                return false
+            }
+
+            return true
+        }
+        """)
+
+        let mappings = generateSchemataMappings(
+            for: .init(path: "/path/to/file", code: source),
+            changes: .null,
+            regionsWithoutCoverage: [
+                .make(
+                    lineStart: 2,
+                    columnStart: 18,
+                    lineEnd: 5,
+                    columnEnd: 6
+                ),
+            ]
+        )
+
+        let mutants = mappings.flatMap(\.mutationSchemata).map {
+            "\($0.mutationOperatorId.rawValue)@\($0.position.line)"
+        }
+        XCTAssertEqual(mutants, ["SwapBooleanLiteral@7"])
+    }
+
+    func test_ignoreAnOperatorInAnUncoveredRightHandSide() throws {
+        let source = try sourceCode("""
+        func foo(_ a: Bool, _ b: Int) -> Bool {
+            return a && b > 0
+        }
+        """)
+
+        // The right-hand side of `&&` has a region of its own, which no syntax node around `>` matches.
+        let mappings = generateSchemataMappings(
+            for: .init(path: "/path/to/file", code: source),
+            changes: .null,
+            regionsWithoutCoverage: [
+                .make(
+                    lineStart: 2,
+                    columnStart: 17,
+                    lineEnd: 2,
+                    columnEnd: 22
+                ),
+            ]
+        )
+
+        let mutants = mappings.flatMap(\.mutationSchemata).map {
+            "\($0.mutationOperatorId.rawValue)@\($0.position.line)"
+        }
+        XCTAssertEqual(mutants, ["ChangeLogicalConnector@2"])
+    }
 }
 
 private let sampleWithComplexDisableRules =

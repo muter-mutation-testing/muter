@@ -439,40 +439,10 @@
             "description" : "removed line"
           },
           "testSuiteOutcome" : "killed"
-        },
-        {
-          "mutationPoint" : {
-            "mutationOperatorId" : "RemoveSideEffects",
-            "position" : {
-              "column" : 41,
-              "line" : 63
-            }
-          },
-          "mutationSnapshot" : {
-            "after" : "removed line",
-            "before" : "buffer.reserveCapacity(capacity)",
-            "description" : "removed line"
-          },
-          "testSuiteOutcome" : "passed"
-        },
-        {
-          "mutationPoint" : {
-            "mutationOperatorId" : "RemoveSideEffects",
-            "position" : {
-              "column" : 41,
-              "line" : 64
-            }
-          },
-          "mutationSnapshot" : {
-            "after" : "removed line",
-            "before" : "keyMap.reserveCapacity(capacity)",
-            "description" : "removed line"
-          },
-          "testSuiteOutcome" : "passed"
         }
       ],
       "fileName" : "KeyedStorage.swift",
-      "mutationScore" : 50
+      "mutationScore" : 100
     },
     {
       "appliedOperators" : [
@@ -626,27 +596,6 @@
       ],
       "fileName" : "XMLHeader.swift",
       "mutationScore" : 100
-    },
-    {
-      "appliedOperators" : [
-        {
-          "mutationPoint" : {
-            "mutationOperatorId" : "SwapBooleanLiteral",
-            "position" : {
-              "column" : 48,
-              "line" : 15
-            }
-          },
-          "mutationSnapshot" : {
-            "after" : "false",
-            "before" : "true",
-            "description" : "changed true to false"
-          },
-          "testSuiteOutcome" : "passed"
-        }
-      ],
-      "fileName" : "SingleValueDecodingContainer.swift",
-      "mutationScore" : 0
     },
     {
       "appliedOperators" : [
@@ -1135,7 +1084,7 @@
       "mutationScore" : 0
     }
   ],
-  "globalMutationScore" : 83,
+  "globalMutationScore" : 87,
   "numberOfIgnoredMutants" : 0,
   "numberOfKilledMutants" : 54,
   "operatorReports" : [
@@ -1147,7 +1096,7 @@
     {
       "mutationOperator" : "RemoveSideEffects",
       "numberOfKilledMutants" : 4,
-      "numberOfMutants" : 7
+      "numberOfMutants" : 5
     },
     {
       "mutationOperator" : "ChangeLogicalConnector",
@@ -1162,7 +1111,7 @@
     {
       "mutationOperator" : "SwapBooleanLiteral",
       "numberOfKilledMutants" : 16,
-      "numberOfMutants" : 17
+      "numberOfMutants" : 16
     },
     {
       "mutationOperator" : "ArithmeticOperatorReplacement",
@@ -1176,5 +1125,5 @@
     }
   ],
   "projectCodeCoverage" : 77,
-  "totalAppliedMutationOperators" : 65
+  "totalAppliedMutationOperators" : 62
 }

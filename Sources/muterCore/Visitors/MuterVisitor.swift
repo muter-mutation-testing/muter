@@ -209,6 +209,12 @@ class MuterVisitor: SyntaxAnyVisitor {
         mutatedNode: SyntaxProtocol? = nil,
         replacement: String? = nil
     ) {
+        // Operators add mutants before they visit the node's children, so `visitAny` has not yet
+        // checked the code that the mutant changes, such as a statement in a body that no test ran.
+        guard hasTestCoverage(mutatedNode ?? syntax) else {
+            return
+        }
+
         // The code that the mutant changes. It is `syntax`, unless the operator gives a smaller node.
         let range = range(of: mutatedNode ?? syntax)
         // The source code that takes its place. The snapshot is for display: it puts multi-line code
