@@ -196,4 +196,32 @@ final class SwapTernaryOperatorTests: MuterTestCase {
 
         XCTAssertEqual(visitor.schemataMappings.mutationSchemata.map(\.snapshot.before), [])
     }
+
+    // The mutant of the second of two identical ternaries changed the first one, because the
+    // ternary was found in its block by searching for its text.
+    func test_mutatesTheSecondOfTwoIdenticalTernaries() throws {
+        let source = try sourceCode(
+            """
+            func total(_ flag: Bool) -> Int {
+                let first = flag ? 1 : 2
+                let second = flag ? 1 : 2
+                return first + second
+            }
+            """
+        )
+
+        let visitor = SwapTernaryOperator.Visitor(
+            sourceCodeInfo: .init(path: "/path/to/file", code: source)
+        )
+
+        visitor.walk(source)
+
+        XCTAssertEqual(
+            visitor.schemataMappings.mutationSchemata.map(\.mutatedCode),
+            [
+                "\n    let first = flag ? 2 : 1\n    let second = flag ? 1 : 2\n    return first + second",
+                "\n    let first = flag ? 1 : 2\n    let second = flag ? 2 : 1\n    return first + second",
+            ]
+        )
+    }
 }
