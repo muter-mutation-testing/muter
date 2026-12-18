@@ -37,13 +37,20 @@ final class SwiftCoverage: BuildSystemCoverage {
         URL(fileURLWithPath: binaryPath).appendingPathComponent("index/store").path
     }
 
+    /// Asks the test command itself, so that its arguments, such as `--package-path` or `--scratch-path`,
+    /// choose the same build as the coverage run. It prints `<build folder>/codecov/<package>.json`.
     func buildDirectory(_ configuration: MuterConfiguration) -> String? {
-        process().runProcess(
+        let output: String? = process().runProcess(
             url: configuration.testCommandExecutable,
-            arguments: ["build", "--show-bin-path"]
+            arguments: configuration.testCommandArguments + ["--show-codecov-path"]
         )
-        .flatMap(\.nilIfEmpty)
-        .map(\.trimmed)
+
+        return output?
+            .split(separator: "\n")
+            .last
+            .map { String($0).trimmed }
+            .flatMap(\.nilIfEmpty)
+            .map { URL(fileURLWithPath: $0).deletingLastPathComponent().deletingLastPathComponent().path }
     }
 
     private func projectCoverage(
