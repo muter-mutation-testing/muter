@@ -40,14 +40,8 @@ struct Example {
   }
 
   func containsADeepMethodCall() {
-    if __SwiftMutator.activeMutant == 0 {
-      var anotherIgnoredResult = statement.description.contains("_ = ")
-    } else if __SwiftMutator.activeMutant == 0 {
-      let containsIgnoredResult = statement.description.contains("_ = ")
-    } else {
-      let containsIgnoredResult = statement.description.contains("_ = ")
-      var anotherIgnoredResult = statement.description.contains("_ = ")
-    }
+    let containsIgnoredResult = statement.description.contains("_ = ")
+    var anotherIgnoredResult = statement.description.contains("_ = ")
   }
 
   func containsAVoidFunctionCallThatSpansManyLine() {
