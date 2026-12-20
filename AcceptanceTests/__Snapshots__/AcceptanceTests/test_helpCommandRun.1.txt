@@ -1,7 +1,7 @@
 OVERVIEW: Performs mutation testing for the Swift project contained within the
 current directory.
 
-USAGE: muter run [--files-to-mutate <files-to-mutate> ...] [--operators <operators> ...] [--configuration <configuration>] [--skip-coverage] [--skip-update-check] [--format <format>] [--output <output>]
+USAGE: muter run [--files-to-mutate <files-to-mutate> ...] [--operators <operators> ...] [--configuration <configuration>] [--skip-coverage] [--skip-update-check] [--tui] [--format <format>] [--output <output>]
 
 OPTIONS:
   --files-to-mutate <files-to-mutate>
@@ -18,6 +18,8 @@ OPTIONS:
                           order to filter out files without coverage.
   --skip-update-check     Skips the step in which Muter checks for newer
                           versions.
+  --tui                   Shows the run in a full-screen terminal view (proof
+                          of concept, macOS only).
   -f, --format <format>   The report format for muter: plain, json, html,
                           xcode, stryker
   -o, --output <output>   Output file for the report to be saved.
