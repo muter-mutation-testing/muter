@@ -189,8 +189,12 @@ class MuterVisitor: SyntaxAnyVisitor {
         mutatedSyntax: SyntaxProtocol,
         at mutationRange: Range<String.Index>? = nil
     ) -> String {
-        let codeBlockDescription = node.codeBlockItemListSyntax.description
-        guard let range = mutationRange ?? codeBlockDescription.range(of: node.description) else {
+        let codeBlock = node.codeBlockItemListSyntax
+        let codeBlockDescription = codeBlock.description
+        guard let range = mutationRange
+            ?? Self.range(of: node, in: codeBlock, description: codeBlockDescription)
+            ?? codeBlockDescription.range(of: node.description)
+        else {
             return codeBlockDescription
         }
 
@@ -198,6 +202,27 @@ class MuterVisitor: SyntaxAnyVisitor {
             in: range,
             with: mutatedSyntax.description
         )
+    }
+
+    /// Where `node` is in the text of its code block, from the node's position. A search for the
+    /// node's text finds the first copy, so of two identical ternaries in a block, the mutant of the
+    /// second one changed the first. `nil` if the text at that position is not the node's text.
+    private static func range(
+        of node: SyntaxProtocol,
+        in codeBlock: CodeBlockItemListSyntax,
+        description: String
+    ) -> Range<String.Index>? {
+        let offset = node.position.utf8Offset - codeBlock.position.utf8Offset
+        let utf8 = description.utf8
+        guard offset >= 0,
+              let start = utf8.index(utf8.startIndex, offsetBy: offset, limitedBy: utf8.endIndex),
+              let end = utf8.index(start, offsetBy: node.description.utf8.count, limitedBy: utf8.endIndex),
+              description[start ..< end] == node.description
+        else {
+            return nil
+        }
+
+        return start ..< end
     }
 
     func add(
