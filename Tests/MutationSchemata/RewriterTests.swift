@@ -65,6 +65,79 @@ final class RewriterTests: MuterTestCase {
 
         AssertSnapshot(formatCode(mutatedSourceCode.description))
     }
+
+    // When a block's first statement shares a line with its `{`, the closing braces of the mutant
+    // branches land at the end of the block's last line: inside a `//` comment there, or after `#endif`.
+    func test_startsEachClosingBraceOnANewLine_whenTheBlockEndsInALineComment() throws {
+        // Three mutants, so the middle branches' braces are covered as well as the first and last.
+        let rewritten = try rewrite("""
+        func check(_ value: Int) -> Bool { let limit = value > 1
+            return limit && value < 9 // done
+        }
+        """)
+
+        XCTAssertFalse(Parser.parse(source: rewritten).hasError, rewritten)
+        XCTAssertFalse(rewritten.contains("// done}"), rewritten)
+    }
+
+    func test_startsEachClosingBraceOnANewLine_whenTheBlockEndsInAnEndif() throws {
+        let rewritten = try rewrite("""
+        func log(_ flag: Bool) { print(flag ? 1 : 2)
+            #if DEBUG
+            print("debug")
+            #endif
+        }
+        """)
+
+        XCTAssertFalse(Parser.parse(source: rewritten).hasError, rewritten)
+        XCTAssertFalse(rewritten.contains("#endif}"), rewritten)
+    }
+
+    func test_startsEachClosingBraceOnANewLine_inACaseOnOneLine() throws {
+        let rewritten = try rewrite("""
+        func name(_ value: Int) -> String {
+            switch value {
+            case 0: return value > 1 ? "a" : "b" // zero
+            default: return "c"
+            }
+        }
+        """)
+
+        XCTAssertFalse(Parser.parse(source: rewritten).hasError, rewritten)
+        XCTAssertFalse(rewritten.contains("// zero}"), rewritten)
+    }
+
+    // Removing `notify()` leaves a mutant that ends in `// c` although the original block doesn't.
+    func test_startsAClosingBraceOnANewLine_whenOnlyTheMutantEndsInALineComment() throws {
+        let rewritten = try rewrite("""
+        func step(_ value: Int) { record(value > 1) // c
+            notify()
+        }
+        """)
+
+        XCTAssertFalse(Parser.parse(source: rewritten).hasError, rewritten)
+        XCTAssertFalse(rewritten.contains("// c}"), rewritten)
+    }
+
+    // A line break inside a one-line string interpolation doesn't compile, so a closure there must keep
+    // its closing brace on its line.
+    func test_keepsEachClosingBraceOnItsLine_inAStringInterpolation() throws {
+        let rewritten = try rewrite("""
+        func summary(_ values: [Int]) -> String {
+            let plain = "\\(values.filter { $0 > 1 }.count) big"
+            let raw = #"\\#(values.filter { $0 < 9 }.count) small"#
+            return plain + raw
+        }
+        """)
+
+        XCTAssertFalse(Parser.parse(source: rewritten).hasError, rewritten)
+    }
+
+    private func rewrite(_ code: String) throws -> String {
+        let source = SourceCodeInfo(path: "file.swift", code: Parser.parse(source: code))
+        let mapping = try XCTUnwrap(generateSchemataMappings(for: source).first)
+        return MuterRewriter(mapping).rewrite(source.code).description
+    }
 }
 
 private let allOperatorsSourceCode =
