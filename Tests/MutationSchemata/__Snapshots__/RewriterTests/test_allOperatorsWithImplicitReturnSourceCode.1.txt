@@ -22,7 +22,7 @@ struct ConditionalOperators {
       }
 
       return a == 9 ? "goodbye" : "what"
-    } else if __SwiftMutator.activeMutant == 39 {
+    } else if __SwiftMutator.activeMutant == 37 {
       let b = a == 5
       let e = a != 1
       let c = a >= 4
@@ -143,7 +143,7 @@ struct ConditionalOperators {
   }
 
   func < (_: String, _: String) -> Bool {
-    if __SwiftMutator.activeMutant == 30 {
+    if __SwiftMutator.activeMutant == 28 {
       return true
     } else {
       return false
@@ -162,9 +162,9 @@ struct LogicalConnectors {
   func someCode() -> Bool {
     if __SwiftMutator.activeMutant == 1 {
       return false || false
-    } else if __SwiftMutator.activeMutant == 32 {
+    } else if __SwiftMutator.activeMutant == 30 {
       return false && true
-    } else if __SwiftMutator.activeMutant == 31 {
+    } else if __SwiftMutator.activeMutant == 29 {
       return true && false
     } else {
       return false && false
@@ -174,9 +174,9 @@ struct LogicalConnectors {
   func someOtherCode() -> Bool {
     if __SwiftMutator.activeMutant == 2 {
       return true && true
-    } else if __SwiftMutator.activeMutant == 34 {
+    } else if __SwiftMutator.activeMutant == 32 {
       return true || false
-    } else if __SwiftMutator.activeMutant == 33 {
+    } else if __SwiftMutator.activeMutant == 31 {
       return false || true
     } else {
       return true || true
@@ -227,18 +227,12 @@ struct SideEffects {
   }
 
   func containsADeepMethodCall() {
-    if __SwiftMutator.activeMutant == 20 {
-      var anotherIgnoredResult = statement.description.contains("_ = ")
-    } else if __SwiftMutator.activeMutant == 21 {
-      let containsIgnoredResult = statement.description.contains("_ = ")
-    } else {
-      let containsIgnoredResult = statement.description.contains("_ = ")
-      var anotherIgnoredResult = statement.description.contains("_ = ")
-    }
+    let containsIgnoredResult = statement.description.contains("_ = ")
+    var anotherIgnoredResult = statement.description.contains("_ = ")
   }
 
   func containsAVoidFunctionCallThatSpansManyLine() {
-    if __SwiftMutator.activeMutant == 22 {
+    if __SwiftMutator.activeMutant == 20 {
     } else {
       functionCall(
         "some argument",
@@ -256,7 +250,7 @@ struct Concurrency {
   private let condition = NSCondition()
 
   private func semaphoreLock(block: () -> Void) {
-    if __SwiftMutator.activeMutant == 23 {
+    if __SwiftMutator.activeMutant == 21 {
       defer { semaphore.signal() }
       semaphore.wait()
     } else {
@@ -267,7 +261,7 @@ struct Concurrency {
   }
 
   private func recursiveLock(block: () -> Void) {
-    if __SwiftMutator.activeMutant == 24 {
+    if __SwiftMutator.activeMutant == 22 {
       defer { lock.unlock() }
       lock.lock()
     } else {
@@ -311,11 +305,11 @@ struct Concurrency {
 
 struct TernayOperators {
   func someCode(_ a: Bool) -> Bool {
-    if __SwiftMutator.activeMutant == 35 {
+    if __SwiftMutator.activeMutant == 33 {
       return a ? false : true
-    } else if __SwiftMutator.activeMutant == 26 {
+    } else if __SwiftMutator.activeMutant == 24 {
       return a ? true : true
-    } else if __SwiftMutator.activeMutant == 25 {
+    } else if __SwiftMutator.activeMutant == 23 {
       return a ? false : false
     } else {
       return a ? true : false
@@ -323,7 +317,7 @@ struct TernayOperators {
   }
 
   func someAnotherCode(_ a: Bool) -> String {
-    if __SwiftMutator.activeMutant == 36 {
+    if __SwiftMutator.activeMutant == 34 {
       return a ? "false" : "true"
     } else {
       return a ? "true" : "false"
@@ -331,15 +325,15 @@ struct TernayOperators {
   }
 
   func someCode(_ a: Bool, _ b: Bool) -> Bool {
-    if __SwiftMutator.activeMutant == 38 {
+    if __SwiftMutator.activeMutant == 36 {
       return a ? false : b ? true : false
-    } else if __SwiftMutator.activeMutant == 29 {
-      return a ? b ? true : false : true
-    } else if __SwiftMutator.activeMutant == 28 {
-      return a ? b ? true : true : false
     } else if __SwiftMutator.activeMutant == 27 {
+      return a ? b ? true : false : true
+    } else if __SwiftMutator.activeMutant == 26 {
+      return a ? b ? true : true : false
+    } else if __SwiftMutator.activeMutant == 25 {
       return a ? b ? false : false : false
-    } else if __SwiftMutator.activeMutant == 37 {
+    } else if __SwiftMutator.activeMutant == 35 {
       return a ? b ? false : true : false
     } else {
       return a ? b ? true : false : false

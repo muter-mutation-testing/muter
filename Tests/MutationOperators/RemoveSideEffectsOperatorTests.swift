@@ -22,8 +22,6 @@ final class RemoveSideEffectsOperatorTests: MuterTestCase {
             actualSchemata, [
                 MutationPosition(utf8Offset: 186, line: 10, column: 27),
                 MutationPosition(utf8Offset: 423, line: 20, column: 62),
-                MutationPosition(utf8Offset: 643, line: 30, column: 71),
-                MutationPosition(utf8Offset: 713, line: 31, column: 70),
                 MutationPosition(utf8Offset: 906, line: 39, column: 6),
                 MutationPosition(utf8Offset: 80, line: 3, column: 27),
                 MutationPosition(utf8Offset: 994, line: 44, column: 19),
@@ -228,6 +226,36 @@ final class RemoveSideEffectsOperatorTests: MuterTestCase {
         """)
 
         XCTAssertFalse(removed.contains("log(label)"), "\(removed)")
+    }
+
+    // A discarded result was found by searching the statement's text for `_ = `, so a declaration
+    // whose string literal contained it was removed. Then `body` is undeclared, and one mutant that
+    // does not compile fails the build of all of them.
+    func test_doesNotRemoveADeclaration_whoseStringLiteralContainsADiscard() throws {
+        let removed = try removedStatements(in: """
+        func describe(_ value: Int) -> String {
+            let body = "_ = \\(value); return true"
+            record(value)
+            _ = validate(value)
+            let _ = check(value)
+            return body
+        }
+        """)
+
+        XCTAssertEqual(removed, ["_ = validate(value)", "let _ = check(value)", "record(value)"])
+    }
+
+    func test_doesNotRemoveADeclaration_afterACommentThatContainsADiscard() throws {
+        let removed = try removedStatements(in: """
+        func describe(_ value: Int) -> String {
+            // _ = legacy(value)
+            let body = format(value)
+            record(value)
+            return body
+        }
+        """)
+
+        XCTAssertEqual(removed, ["record(value)"])
     }
 
     /// Each mutant's statement list, keyed by the statement it removes.
