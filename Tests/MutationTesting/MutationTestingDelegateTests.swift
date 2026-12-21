@@ -93,11 +93,17 @@ final class MutationTestingDelegateTests: MuterTestCase {
         // The marker belongs only on the test process (asserted in test_testProcessForSwiftBuild).
         let process = MuterProcessFactory.makeProcess()
 
-        // When Muter runs these tests, the process inherits the marker from the test process.
-        XCTAssertEqual(
-            process.environment?[isMuterRunningKey],
-            ProcessInfo.processInfo.environment[isMuterRunningKey]
-        )
+        XCTAssertNil(process.environment?[isMuterRunningKey])
+    }
+
+    func test_processEnvironment_dropsAnInheritedMuterRunningMarker() {
+        // When Muter's own tests are the ones being mutation tested, the parent environment has the marker.
+        let parent = [isMuterRunningKey: isMuterRunningValue, "DEVELOPER_DIR": "/Applications/Xcode.app"]
+
+        let environment = MuterProcessFactory.processEnvironment(inheriting: parent)
+
+        XCTAssertNil(environment[isMuterRunningKey])
+        XCTAssertEqual(environment["DEVELOPER_DIR"], "/Applications/Xcode.app")
     }
 
     func test_switchOn() async throws {
