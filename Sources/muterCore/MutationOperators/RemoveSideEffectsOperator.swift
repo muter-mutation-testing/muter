@@ -147,7 +147,7 @@ enum RemoveSideEffectsOperator {
 
         private func statementContainsMutableToken(_ statement: CodeBlockItemListSyntax.Element) -> Bool {
             let doesntContainVariableAssignment = doesntContainVariableAssignment(statement.allChildren)
-            let containsDiscardedResult = statement.description.contains("_ = ")
+            let containsDiscardedResult = discardsAResult(statement)
 
             let containsFunctionCall = statement.allChildren
                 .include(functionCallStatements)
@@ -161,6 +161,24 @@ enum RemoveSideEffectsOperator {
             return doesntContainVariableAssignment
                 && doesntContainPossibleDeadlock
                 && (containsDiscardedResult || containsFunctionCall)
+        }
+
+        /// `_ = expr` or `let _ = expr`, read from the syntax tree. Searching the statement's text for
+        /// `_ = ` also matched string literals and comments, so a declaration such as
+        /// `let body = "_ = \(value)"` was removed, and the later uses of `body` did not compile.
+        private func discardsAResult(_ statement: CodeBlockItemListSyntax.Element) -> Bool {
+            if let sequence = statement.item.as(SequenceExprSyntax.self) {
+                let elements = Array(sequence.elements)
+                return elements.count >= 3
+                    && elements[0].is(DiscardAssignmentExprSyntax.self)
+                    && elements[1].is(AssignmentExprSyntax.self)
+            }
+            if let declaration = statement.item.as(VariableDeclSyntax.self),
+               declaration.bindings.count == 1,
+               let binding = declaration.bindings.first {
+                return binding.pattern.is(WildcardPatternSyntax.self) && binding.initializer != nil
+            }
+            return false
         }
 
         private func doesntContainVariableAssignment(_ children: SyntaxChildren) -> Bool {
