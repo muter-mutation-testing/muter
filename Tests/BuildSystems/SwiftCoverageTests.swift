@@ -68,17 +68,35 @@ final class SwiftCoverageTests: MuterTestCase {
 
         _ = sut.run(with: muterConfiguration)
 
-        XCTAssertEqual(
-            process.arguments, [
-                "build",
-                "--show-bin-path",
-            ]
+        XCTAssertEqual(process.arguments, ["--show-codecov-path"])
+    }
+
+    func test_buildDirectory_followsTheArgumentsOfTheTestCommand() {
+        let configuration = MuterConfiguration(
+            executable: "/path/to/swift",
+            arguments: ["test", "--package-path", "Packages/Core", "--scratch-path", "/custom/build"]
         )
+        process.stdoutToBeReturned = "/custom/build/arm64-apple-macosx/debug/codecov/Core.json\n"
+
+        let buildDirectory = sut.buildDirectory(configuration)
+
+        XCTAssertEqual(process.executableURL?.path, "/path/to/swift")
+        XCTAssertEqual(
+            process.arguments,
+            ["test", "--package-path", "Packages/Core", "--scratch-path", "/custom/build", "--show-codecov-path"]
+        )
+        XCTAssertEqual(buildDirectory, "/custom/build/arm64-apple-macosx/debug")
+    }
+
+    func test_buildDirectory_takesTheLastLineOfTheOutput() {
+        process.stdoutToBeReturned = "Building for debugging...\n/p/.build/out/Products/Debug/codecov/Core.json\n"
+
+        XCTAssertEqual(sut.buildDirectory(muterConfiguration), "/p/.build/out/Products/Debug")
     }
 
     func test_whenBinaryPathCommandSucceeds_thenFindTestArtifacts() {
         process.stdoutToBeReturned = "something"
-        process.stdoutToBeReturned = "/path/to/binary"
+        process.stdoutToBeReturned = "/path/to/binary/codecov/Package.json"
 
         _ = sut.run(with: muterConfiguration)
 
@@ -99,7 +117,7 @@ final class SwiftCoverageTests: MuterTestCase {
     #if !os(macOS)
     func test_whenFindTestArtifactsCommandSucceeds_thenGenerateCoverageTable() {
         process.stdoutToBeReturned = "something"
-        process.stdoutToBeReturned = "/path/to/binary"
+        process.stdoutToBeReturned = "/path/to/binary/codecov/Package.json"
         process.stdoutToBeReturned = "/path/to/testArtifact"
         process.stdoutToBeReturned = "/path/to/llvm-cov"
 
@@ -123,7 +141,7 @@ final class SwiftCoverageTests: MuterTestCase {
     #else
     func test_whenFindTestArtifactsCommandSucceeds_thenGenerateCoverageTable() {
         process.stdoutToBeReturned = "something"
-        process.stdoutToBeReturned = "/path/to/binary"
+        process.stdoutToBeReturned = "/path/to/binary/codecov/Package.json"
         process.stdoutToBeReturned = "/path/to/testArtifact"
         process.stdoutToBeReturned = "/path/to/xcrun"
 
@@ -149,7 +167,7 @@ final class SwiftCoverageTests: MuterTestCase {
 
     func test_whenGenerateCoverageTableCommandSucceeds_thenParseProjectCoverage() throws {
         process.stdoutToBeReturned = "something"
-        process.stdoutToBeReturned = "/path/to/binary"
+        process.stdoutToBeReturned = "/path/to/binary/codecov/Package.json"
         process.stdoutToBeReturned = "/path/to/testArtifact"
         process.stdoutToBeReturned = "/path/to/xcrun"
         process.stdoutToBeReturned = loadFixture("logFromllvm-cov.txt")
@@ -174,7 +192,7 @@ final class SwiftCoverageTests: MuterTestCase {
 
     func test_ignoreFilesLessThanCoverageThreshold() throws {
         process.stdoutToBeReturned = "something"
-        process.stdoutToBeReturned = "/path/to/binary"
+        process.stdoutToBeReturned = "/path/to/binary/codecov/Package.json"
         process.stdoutToBeReturned = "/path/to/testArtifact"
         process.stdoutToBeReturned = "/path/to/xcrun"
         process.stdoutToBeReturned = loadFixture("logFromllvm-cov.txt")
@@ -205,7 +223,7 @@ final class SwiftCoverageTests: MuterTestCase {
 
     #if !os(macOS)
     func test_functionCoverage() throws {
-        process.stdoutToBeReturned = "/build/directory"
+        process.stdoutToBeReturned = "/build/directory/codecov/Package.json"
         process.stdoutToBeReturned = ""
         process.stdoutToBeReturned = "/build/CoreTests-test-runner\n/build/AppTests-test-runner\n"
         process.stdoutToBeReturned = "/path/to/coverage.profdata"
@@ -223,7 +241,7 @@ final class SwiftCoverageTests: MuterTestCase {
     }
     #else
     func test_functionCoverage() throws {
-        process.stdoutToBeReturned = "/build/directory"
+        process.stdoutToBeReturned = "/build/directory/codecov/Package.json"
         process.stdoutToBeReturned = "/path/to/testExecutable.xctest"
         process.stdoutToBeReturned = "/path/to/testBinary"
         process.stdoutToBeReturned = "/path/to/coverage.profdata"
@@ -249,7 +267,7 @@ final class SwiftCoverageTests: MuterTestCase {
         // Since Xcode 26, the .dSYM is inside the .xctest bundle, and its DWARF file has the same
         // name as the test executable, so `find` prints both.
         let executable = "/build/BonMotPackageTests.xctest/Contents/MacOS/BonMotPackageTests"
-        process.stdoutToBeReturned = "/build/directory"
+        process.stdoutToBeReturned = "/build/directory/codecov/Package.json"
         process.stdoutToBeReturned = "/build/BonMotPackageTests.xctest\n"
         process.stdoutToBeReturned = """
         /build/BonMotPackageTests.xctest/Contents/MacOS/BonMotPackageTests.dSYM/Contents/Resources/DWARF/BonMotPackageTests
@@ -267,7 +285,7 @@ final class SwiftCoverageTests: MuterTestCase {
     }
 
     func test_functionCoverage_whenFindPrintsSeveralBundles_thenUsesTheFirst() throws {
-        process.stdoutToBeReturned = "/build/directory"
+        process.stdoutToBeReturned = "/build/directory/codecov/Package.json"
         process.stdoutToBeReturned = "/build/A.xctest\n/build/B.xctest\n"
         process.stdoutToBeReturned = "/build/A.xctest/Contents/MacOS/A\n"
         process.stdoutToBeReturned = "/path/to/coverage.profdata"
