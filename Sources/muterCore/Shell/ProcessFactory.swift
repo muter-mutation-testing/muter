@@ -30,11 +30,19 @@ enum MuterProcessFactory {
         // env var makes xcodebuild skip writing `build-request.json`, breaking BuildForTesting's parse.
         // Nothing reads IS_MUTER_RUNNING at build time; it's set on the test process (and xctestrun)
         // where schemata activation lives — see MutationTestingIODelegate.testProcess.
-        var environment = ProcessInfo.processInfo.environment
-        environment["PATH"] = ensureRequiredSystemPaths(in: environment["PATH"])
-        process.environment = environment
+        process.environment = processEnvironment(inheriting: ProcessInfo.processInfo.environment)
 
         return process
+    }
+
+    /// The parent's environment, without IS_MUTER_RUNNING and with the system tool directories on PATH.
+    /// The marker is set when Muter's own test suite is the one being mutation tested, and it must not
+    /// reach the processes made here then either.
+    static func processEnvironment(inheriting parent: [String: String]) -> [String: String] {
+        var environment = parent
+        environment[isMuterRunningKey] = nil
+        environment["PATH"] = ensureRequiredSystemPaths(in: environment["PATH"])
+        return environment
     }
 
     private static func ensureRequiredSystemPaths(in existing: String?) -> String {
