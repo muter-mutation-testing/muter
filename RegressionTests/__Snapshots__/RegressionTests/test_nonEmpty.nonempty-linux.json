@@ -97,58 +97,13 @@
             "description" : "removed line"
           },
           "testSuiteOutcome" : "killed"
-        },
-        {
-          "mutationPoint" : {
-            "mutationOperatorId" : "RemoveSideEffects",
-            "position" : {
-              "column" : 69,
-              "line" : 49
-            }
-          },
-          "mutationSnapshot" : {
-            "after" : "removed line",
-            "before" : "rhs.insert(contentsOf: ContiguousArray(lhs), at: rhs.startIndex)",
-            "description" : "removed line"
-          },
-          "testSuiteOutcome" : "passed"
         }
       ],
       "fileName" : "NonEmpty+RangeReplaceableCollection.swift",
-      "mutationScore" : 83
+      "mutationScore" : 100
     },
     {
       "appliedOperators" : [
-        {
-          "mutationPoint" : {
-            "mutationOperatorId" : "RemoveSideEffects",
-            "position" : {
-              "column" : 25,
-              "line" : 129
-            }
-          },
-          "mutationSnapshot" : {
-            "after" : "removed line",
-            "before" : "copy.formUnion(self)",
-            "description" : "removed line"
-          },
-          "testSuiteOutcome" : "passed"
-        },
-        {
-          "mutationPoint" : {
-            "mutationOperatorId" : "RemoveSideEffects",
-            "position" : {
-              "column" : 35,
-              "line" : 142
-            }
-          },
-          "mutationSnapshot" : {
-            "after" : "removed line",
-            "before" : "self.formUnion(other.rawValue)",
-            "description" : "removed line"
-          },
-          "testSuiteOutcome" : "passed"
-        },
         {
           "mutationPoint" : {
             "mutationOperatorId" : "RemoveSideEffects",
@@ -211,64 +166,7 @@
         }
       ],
       "fileName" : "NonEmpty+SetAlgebra.swift",
-      "mutationScore" : 67
-    },
-    {
-      "appliedOperators" : [
-        {
-          "mutationPoint" : {
-            "mutationOperatorId" : "RemoveSideEffects",
-            "position" : {
-              "column" : 37,
-              "line" : 39
-            }
-          },
-          "mutationSnapshot" : {
-            "after" : "removed line",
-            "before" : "self.rawValue.write(to: &target)",
-            "description" : "removed line"
-          },
-          "testSuiteOutcome" : "passed"
-        },
-        {
-          "mutationPoint" : {
-            "mutationOperatorId" : "RemoveSideEffects",
-            "position" : {
-              "column" : 32,
-              "line" : 45
-            }
-          },
-          "mutationSnapshot" : {
-            "after" : "removed line",
-            "before" : "self.rawValue.write(string)",
-            "description" : "removed line"
-          },
-          "testSuiteOutcome" : "passed"
-        }
-      ],
-      "fileName" : "NonEmpty+String.swift",
-      "mutationScore" : 0
-    },
-    {
-      "appliedOperators" : [
-        {
-          "mutationPoint" : {
-            "mutationOperatorId" : "RemoveSideEffects",
-            "position" : {
-              "column" : 45,
-              "line" : 155
-            }
-          },
-          "mutationSnapshot" : {
-            "after" : "removed line",
-            "before" : "self.rawValue.shuffle(using: &generator)",
-            "description" : "removed line"
-          },
-          "testSuiteOutcome" : "passed"
-        }
-      ],
-      "fileName" : "NonEmpty.swift",
-      "mutationScore" : 0
+      "mutationScore" : 100
     },
     {
       "appliedOperators" : [
@@ -292,7 +190,7 @@
       "mutationScore" : 0
     }
   ],
-  "globalMutationScore" : 63,
+  "globalMutationScore" : 100,
   "numberOfIgnoredMutants" : 0,
   "numberOfKilledMutants" : 10,
   "operatorReports" : [
@@ -304,9 +202,9 @@
     {
       "mutationOperator" : "RemoveSideEffects",
       "numberOfKilledMutants" : 9,
-      "numberOfMutants" : 15
+      "numberOfMutants" : 9
     }
   ],
   "projectCodeCoverage" : 62,
-  "totalAppliedMutationOperators" : 16
+  "totalAppliedMutationOperators" : 10
 }
