@@ -1,0 +1,34 @@
+┌───────────────────────────────────────────────────────┬─ Progress ────────────────────────────────────── elapsed 0s ─┐
+│     ▟█▙    ▟█▙ ▟▙    ▟▙ ████████ ▟█████▙ ▟████▙       │ Building and running the baseline                            │
+│     ███▙  ▟███ ██    ██    ██    ██      ██   ██      │                                                              │
+│     ██ ▜██▛ ██ ██    ██    ██    ██ ████ █████▛       │ ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │
+│     ██      ██ ██    ██    ██    ██      ██  ▜█▙      │ 0 of 0 mutants  0%                                           │
+│     ▜▛      ▜▛  ▜████▛     ▜▛    ▜█████▛ ▜▛    ▜█     │                                                              │
+│                                                       │ 0 killed   0 survived   0 timed out   0 build errors         │
+│        Muter 1.0 · mutation testing for Swift         │                                                              │
+│                                                       ├─ Survivors (0) ──────────────────────────────────────────────┤
+├─ Project ─────────────────────────────────────────────┤ No mutant has survived yet.                                  │
+│ Folder         /Users/muter/Projects/Calculator       │                                                              │
+│ Configuration  …er/Projects/Calculator/muter.conf.yml │                                                              │
+│ Test command   swift test                             │                                                              │
+│ Build system   swift                                  │                                                              │
+│ Timeout        3 x the baseline run, at least 10 s    │                                                              │
+│ Workers        1                                      │                                                              │
+│ Excluded       1 paths, 0 calls                       │                                                              │
+│ Operators      all 8                                  │                                                              │
+│ Coverage       skipped                                │                                                              │
+│                                                       │                                                              │
+│ This run                                              │                                                              │
+│ Started        22:13:20                               │                                                              │
+│                                                       │                                                              │
+│                                                       │                                                              │
+│                                                       │                                                              │
+│                                                       │                                                              │
+│                                                       │                                                              │
+│                                                       │                                                              │
+│                                                       │                                                              │
+│                                                       │                                                              │
+│                                                       │                                                              │
+│                                                       │                                                              │
+│                                                       │                                                              │
+└─ q quit  l log  s survivors  ↑↓ select ───────────────┴──────────────────────────────────────────────────────────────┘

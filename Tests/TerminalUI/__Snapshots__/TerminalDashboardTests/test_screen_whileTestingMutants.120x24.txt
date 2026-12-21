@@ -1,0 +1,24 @@
+┌─ Muter 1.0 · Project ─────────────────────────────────┬─ Progress ───────────────────────────────────── elapsed 30s ─┐
+│ Folder         /Users/muter/Projects/Calculator       │ Testing mutants                                    score 66% │
+│ Configuration  …er/Projects/Calculator/muter.conf.yml │                                                              │
+│ Test command   swift test                             │ ████████████████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░ │
+│ Build system   swift                                  │ 6 of 10 mutants  60%                          about 12s left │
+│ Timeout        3 x the baseline run, at least 10 s    │                                                              │
+│ Workers        1                                      │ 3 killed   2 survived   1 timed out   0 build errors         │
+│ Excluded       1 paths, 0 calls                       │                                                              │
+│ Operators      all 8                                  ├─ Running log ────────────────────────────────────────────────┤
+│ Coverage       skipped                                │ Copying your project to a temporary directory for testing    │
+│ Mutated copy   …ers/muter/Projects/Calculator_mutated │ Finished copying your project                                │
+│                                                       │ ✔ killed     Calculator.swift:7                              │
+│ This run                                              │   RelationalOperatorReplacement                              │
+│ Swift files    3                                      │ ✘ survived   Calculator.swift:3                              │
+│ Mutants        10 in 2 files                          │   RelationalOperatorReplacement                              │
+│ Started        22:13:20                               │ ✔ killed     Formatter.swift:21                              │
+│ Each mutant    about 3 s                              │   RelationalOperatorReplacement                              │
+│                                                       │ T timed out  Formatter.swift:30                              │
+│                                                       │   RelationalOperatorReplacement                              │
+│                                                       │ ✘ survived   Calculator.swift:11  RemoveSideEffects          │
+│                                                       │ ✔ killed     Formatter.swift:44                              │
+│                                                       │   RelationalOperatorReplacement                              │
+│                                                       │                                                              │
+└─ q quit  l log  s survivors  ↑↓ select ───────────────┴──────────────────────────────────────────────────────────────┘

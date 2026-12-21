@@ -21,16 +21,20 @@ Use this mode to rapidly diagnose areas where you can begin improving your test 
 
 #### Muter can be run from the command line
 
-Use this mode to get detailed information about the health and quality of your entire test suite
+Use this mode to get detailed information about the health and quality of your entire test suite.
 
-<!-- 
-    asciinema rec muter-cli-output.cast
-    agg --theme solarized-light --font-size 40 --cols 100  --speed 1 muter-cli-output.cast muter-light.gif
-    agg --theme solarized-dark --font-size 40 --cols 100  --speed 1 muter-cli-output.cast muter-dark.gif
-    ffmpeg -i file.gif -pix_fmt yuv420p output.mp4 
+Add `--tui` to follow the run in a full-screen terminal view. It shows the progress, the project settings, the running log, and each surviving mutant with its diff. Press `q` to quit.
+
+<!--
+    asciinema rec --window-size 140x46 --idle-time-limit 2 -c "muter run --tui" muter-cli-output.cast
+    agg --theme solarized-light --font-size 14 --speed 2 muter-cli-output.cast muter-cli-output-light.gif
+    agg --theme solarized-dark --font-size 14 --speed 2 muter-cli-output.cast muter-cli-output-dark.gif
 -->
 
-<video src="https://github.com/muter-mutation-testing/muter/assets/7672056/d022fa00-46bd-4b8a-b0d4-53d72c7c73b5"></video>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./Docs/muter-cli-output-dark.gif">
+  <img alt="Muter running with --tui in the terminal" src="./Docs/muter-cli-output-light.gif">
+</picture>
 
 #### Muter can be run in your CI
 

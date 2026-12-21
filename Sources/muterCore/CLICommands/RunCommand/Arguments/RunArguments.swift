@@ -19,4 +19,10 @@ struct RunArguments: ParsableArguments {
         help: "Skips the step in which Muter checks for newer versions."
     )
     var skipUpdateCheck: Bool = false
+
+    @Flag(
+        name: [.customLong("tui")],
+        help: "Shows the run in a full-screen terminal view (proof of concept, macOS only)."
+    )
+    var terminalUI: Bool = false
 }

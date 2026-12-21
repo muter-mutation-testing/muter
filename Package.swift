@@ -71,6 +71,7 @@ let package = Package(
                 "MutationSchemata/__Snapshots__",
                 "TestReporting/__Snapshots__",
                 "MutationOperators/__Snapshots__/",
+                "TerminalUI/__Snapshots__",
                 "fixtures",
                 "Extensions"
             ]

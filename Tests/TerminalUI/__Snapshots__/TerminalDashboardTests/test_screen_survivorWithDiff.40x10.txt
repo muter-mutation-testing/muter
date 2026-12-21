@@ -1,0 +1,9 @@
+Make the terminal at least 50 x 12 for
+the Muter dashboard (now 40 x 10).
+q quit
+
+
+
+
+
+
